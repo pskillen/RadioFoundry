@@ -523,7 +523,7 @@ clean:
 	rm -f mdnsTest.pcap tftpTest.pcap netTest.expert hrc7000_test_slot.bin codec_desc_test.bin codec_desc_md380.bin \
 		codec_desc_md9600.bin codec_desc_md9600own.bin
 	rm -rf gen
-	rm -f $(TESTS) dmrDataTest.out fecTest.out mbeTest.out imbeEncTest.out mbe2400Test.out airSoftmodemTest.out airSoftmodemTxTest.out airTapTest.out airSoftmodemLevelTest.out nxdnTest.out nxdnEngineTest.out nxdnEngineTestNxdnRx.out fxpHalvesTest.out fxpHalvesSplitTest.out mbeExactTest.out mbeExactSplitTest.out mbeExactOptsTest.out mbeExactOptsSplitTest.out ipGatewayTest.pcap ipGatewayTest16.pcap ipGatewayTestShared.pcap ipGatewayTestAir440.pcap \
+	rm -f $(TESTS) dmrDataTest.out fecTest.out mbeTest.out imbeEncTest.out mbe2400Test.out airSoftmodemTest.out airSoftmodemTxTest.out airTapTest.out airSoftmodemLevelTest.out nxdnTest.out nxdnEngineTest.out nxdnEngineTestNxdnRx.out ysfTest.out fxpHalvesTest.out fxpHalvesSplitTest.out mbeExactTest.out mbeExactSplitTest.out mbeExactOptsTest.out mbeExactOptsSplitTest.out ipGatewayTest.pcap ipGatewayTest16.pcap ipGatewayTestShared.pcap ipGatewayTestAir440.pcap \
 		ipGatewayTest.expert
 	rm -rf *.dSYM out
 	rm -f *.gcda *.gcno
