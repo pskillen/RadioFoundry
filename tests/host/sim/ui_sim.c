@@ -2101,13 +2101,15 @@ static const hal_hwopt_t sim_hwopts[] = {
 
 // A reference trim (Settings > Advanced > Freq trim) only with the "trim" token, the same way
 static bool ref_trim;
+// An air carrier shift (Settings > Advanced > Air TX shift) only with the "airshift" token, its board value 610 Hz
+static bool air_shift_radio;
 // A volume knob the MCU reads (Settings > Key lock > Knob when locked) only with a "knob:<percent>" token
 static bool knob_radio;
 static bool vol_held;		// ui_svc_volume_hold: the radio ignores the volume knob
 uint32_t ui_svc_features(void)
 {
 	return 0xFFFFFFFFu & ~(no_sms ? UI_FEAT_SMS : 0) & ~(soft_volume ? 0 : UI_FEAT_VOLUME) & ~(bcast_rx ? 0 : UI_FEAT_BCAST) &
-	       ~(ref_trim ? 0 : UI_FEAT_REF_TRIM) &
+	       ~(ref_trim ? 0 : UI_FEAT_REF_TRIM) & ~(air_shift_radio ? 0 : UI_FEAT_AIR_SHIFT) &
 	       ~(knob_radio ? 0 : UI_FEAT_VOLUME_KNOB) & ~(p25_radio ? 0 : UI_FEAT_P25) &
 	       ~(nxdn_radio ? 0 : UI_FEAT_NXDN) & ~(ysf_radio ? 0 : UI_FEAT_YSF) & ~(m17_radio ? 0 : UI_FEAT_M17) &
 #if CONFIG_M17 && CONFIG_M17_PACKET
@@ -3670,6 +3672,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 #endif
 	board.radio = NULL;
 	ref_trim = false;
+	air_shift_radio = false;
 	knob_radio = false;
 	vol_held = false;
 	ui_svc_setting_set(UI_SET_KNOB_WHEN_LOCKED, 1);
@@ -3684,6 +3687,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	ui_svc_setting_set(UI_SET_TOT_S, 180);
 	ui_svc_setting_set(UI_SET_BACKLIGHT_S, 30);
 	ui_svc_setting_set(UI_SET_REF_TRIM, 0);
+	ui_svc_setting_set(UI_SET_AIR_SHIFT, 610);	// the board's value, as an untouched radio reads
 	ui_svc_setting_set(UI_SET_POS_SOURCE, 0);
 	ui_svc_setting_set(UI_SET_POS_FIXED_LAT, 0);
 	ui_svc_setting_set(UI_SET_POS_FIXED_LON, 0);
@@ -5295,6 +5299,10 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 	if (strcmp(t, "trim") == 0) {		// this radio has a reference trim (hal_radio_t.ref_trim)
 		ref_trim = true;
+		return true;
+	}
+	if (strcmp(t, "airshift") == 0) {	// this radio has an air carrier shift (hal_radio_t.air_tx_shift)
+		air_shift_radio = true;
 		return true;
 	}
 	if (strcmp(t, "contacts") == 0 && arg != NULL) {	// contacts:full, contacts:solid (no free slot at all), contacts:<n>

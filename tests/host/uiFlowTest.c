@@ -898,6 +898,15 @@ static const flow_t flows[] = {
 	{ "S freq trim: past 10.0 ppm is refused", "trim ok 7 up ok up ok 1 0", "1", "toast=Up_to_10.0", 1, false },
 	{ "S freq trim: OK leaves", "trim ok 7 up ok up ok", "ok", "screen=group shows=Freq_trim", 1, false },
 	{ "S no freq trim without the hook", "", "ok 7 up ok", "hides=Freq_trim", 4, false },
+#if CONFIG_AIR_TX_SHIFT
+	// Settings > Advanced > Air TX shift (radio-features.md 6.1.1): the last row here (no trim), signed, 100 Hz a press
+	// from the board's 610, off the 100 Hz grid
+	{ "S air TX shift shows the board's value", "airshift", "ok 7 up ok up", "shows=Air_TX_shift shows=+610_Hz", 5, false },
+	{ "S air TX shift: Up steps 100 Hz", "airshift ok 7 up ok up", "ok up ok", "shows=+710_Hz hides=+610_Hz", 3, false },
+	{ "S air TX shift: Down past zero", "airshift ok 7 up ok up", "ok down down down down down down down ok",
+	  "shows=-90_Hz", 9, false },
+	{ "S no air TX shift without the hook", "", "ok 7 up ok", "hides=Air_TX_shift", 4, false },
+#endif
 #if CONFIG_BACKLIGHT_TEST
 	// Settings > Advanced > Backlight tests, under Diagnostics. The sim's display has the raw hooks (4096 counts, three
 	// rates, 7324 Hz standard), so the raw duty page comes first
