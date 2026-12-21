@@ -9,6 +9,9 @@
 #include <stdbool.h>
 #include "codeplug/codeplug.h"
 #include "config.h"
+#if CONFIG_M17_PACKET
+#include "radio/radio_m17_msg_tx.h"
+#endif
 #if CONFIG_SATELLITE_TLE
 #include "satellite/path.h"
 #include "satellite/store.h"
@@ -41,6 +44,7 @@ typedef struct {
 #endif
 #include "radio/radio_p25.h"
 #include "radio/radio_nxdn.h"
+#include "radio/radio_m17.h"
 #include "radio/radio_ysf.h"
 
 typedef enum {
@@ -75,6 +79,10 @@ typedef enum {
 	TXDENY_NO_PA_CAL,	// the board refused and has no drive for this power level here (hal_radio_t.tx_drive_level 0)
 	TXDENY_UNLOCKED,	// the synthesizer has no lock on this channel (radio_view_t.rx_unlocked): it would key off frequency
 	TXDENY_NO_CALLSIGN,	// YSF: no callsign set (Settings > My radio > YSF callsign)
+	TXDENY_M17_CALL,	// M17 voice or packet with no callsign (BERT is exempt)
+#if CONFIG_M17_VOICE
+	TXDENY_M17_NO_MEM,	// M17 voice PTT with no codec memory (packets and BERT are exempt)
+#endif
 } tx_deny_t;
 
 // Busy channel lockout (FM): CARRIER refuses PTT while anything is heard on the channel; WRONG_TONE only while a
@@ -583,6 +591,10 @@ typedef struct {
 #if CONFIG_NXDN
 	radio_nxdn_view_t nxdn;	// NXDN conventional (docs/spec/nxdn.md 6): the same
 #endif
+#if CONFIG_M17
+	radio_m17_view_t m17;	// M17 conventional (docs/spec/m17.md 10): running engine
+	radio_m17_selected_t m17_selected;	// selected channel, even while dual watch samples the other pane
+#endif
 #if CONFIG_YSF
 	radio_ysf_view_t ysf;	// YSF DN (docs/spec/ysf.md 5): the same
 #endif
@@ -731,9 +743,9 @@ void radio_req_reload(void);			// the settings' preferences changed (squelch, ma
 // Refused on DMR channels, while transmitting, and for tones tones_valid() rejects
 void radio_req_bandwidth(radio_bw_t bw);
 void radio_req_tone(uint8_t which, subtone_t tone);	// which: RADIO_TONE_TX, RADIO_TONE_RX or RADIO_TONE_BOTH
-#if CONFIG_DMR || CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
-// The current channel's or the VFO's mode (radio_mode_t): FM, DMR, P25 (CONFIG_P25), NXDN (CONFIG_NXDN) or YSF
-// (CONFIG_YSF). On a channel a temporary change; in the VFO its own, kept with it (a saved P25, NXDN or YSF VFO comes back in its default
+#if CONFIG_DMR || CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17
+// The current channel's or the VFO's mode (radio_mode_t): FM, DMR, P25 (CONFIG_P25), NXDN (CONFIG_NXDN), YSF
+// (CONFIG_YSF) or M17 (CONFIG_M17). On a channel a temporary change; in the VFO its own, kept with it (a saved P25, NXDN or YSF VFO comes back in its default
 // mode where the build or the board doesn't run that mode). Refused while transmitting, in hotspot mode, in a listen
 // band, and for a mode the build, the board or the VFO doesn't have
 void radio_req_mode(uint8_t mode);
@@ -745,6 +757,22 @@ void radio_req_p25_settings(const radio_p25_settings_t *s);
 #if CONFIG_NXDN
 // The NXDN settings (RAM only, radio_nxdn.h): the same
 void radio_req_nxdn_settings(const radio_nxdn_settings_t *s);
+#endif
+#if CONFIG_M17
+// The M17 settings (RAM only, radio_m17.h): the same. BERT is 1 count, 2 transmit, 3 stop
+void radio_req_m17_settings(const radio_m17_settings_t *s);
+void radio_req_m17_bert(uint8_t cmd);
+// Queue a 48-bit destination for the selected generation. Zero selects Default.
+bool radio_req_m17_talk_to(uint32_t generation, uint64_t dst);
+bool radio_req_m17_vfo_can(uint32_t generation, bool squelch, uint8_t value);
+#endif
+#if CONFIG_M17_PACKET
+// Returns a serial for a copied request, or zero if it could not be queued.
+uint64_t radio_req_m17_msg_send(uint32_t generation, uint64_t destination, const char *text, size_t length);
+// text is handset display encoding. The UTF-8 copy uses the request slot, not a second buffer.
+uint64_t radio_req_m17_msg_send_display(uint32_t generation, uint64_t destination, const char *text);
+// Copies the latest terminal result; false until a request has completed.
+bool radio_get_m17_msg_tx_result(radio_m17_msg_tx_result_t *out);
 #endif
 #if CONFIG_YSF
 // The YSF settings (RAM only, radio_ysf.h): the same
