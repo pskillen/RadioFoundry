@@ -14,14 +14,19 @@ CONFIG_APRS_IGATE ?= n
 CONFIG_SNMP ?= n
 CONFIG_NET_RIGCTL ?= n
 CONFIG_HOTSPOT_SPLIT ?= n
+# dPMR (docs/spec/dpmr.md): sent by the modem as NXDN at 4800 bit/s is, received by the soft modem on the receive
+# copy. It follows NXDN, which it builds on. About 9 KB: with it the default image fills the app region to within
+# 1 KB, so the next feature here needs room made first, and the bench builds (board.toml) leave it out
+CONFIG_DPMR ?= $(CONFIG_NXDN)
 MAXIMAL_VARS := LTO=1
 # Left out of tools/ci.sh's maximal configuration: PPP stands in for the USB network adapter on UART-only radios
 # (docs/spec/ppp.md), and this one has the adapter; the APRS iGate is off by default (above); French, off by default, so
 # that the maximal build keeps satellite tracking and still fits the app region, and Italian, off by default too, for
 # YSF and the soft modem's options (about 20 KB; the HR_C7000 radios' maximal builds keep Italian); Chinese stays out
 # too (its glyph table does not fit beside the rest); SNMP, rig control and split duplex, off by default (above), stay
-# out as well
-MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH SNMP NET_RIGCTL HOTSPOT_SPLIT
+# out as well; and dPMR (about 9 KB), on by default: the default image keeps under 1 KB of the app region free with
+# it, and the maximal one has no room for it beside the single frequency repeater's options
+MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH SNMP NET_RIGCTL HOTSPOT_SPLIT DPMR
 
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off
