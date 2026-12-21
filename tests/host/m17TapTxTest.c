@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// M17 through the air tap's transmitter (core/air/air_softmodem_tx.c) on the AT-D890UV's baseband numbers (24 kHz, 5
+// M17 through the air tap's transmitter (core/air/air_softmodem_tx.c) on a soft-modem tap's numbers (the P25 and NXDN board's) (24 kHz, 5
 // samples a symbol, 2390 counts a kHz, a corner to undo, a band to 2800 Hz): the tap must fit M17's root raised cosine
 // 0.5 (AIR_FIT_TX; without it the session has no transmit and M17 is receive only), the outer symbols must sit at
 // +-2400 Hz scaled by tx_counts_per_khz, and the samples must follow the pulse computed here in floating point.
@@ -20,8 +20,8 @@ static bool t_start(void) { return true; }
 static uint16_t t_write(const int16_t *b, uint16_t n) { (void)b; return n; }
 static void t_stop(void) { }
 
-#define CPK	2390		// the D890's tx_counts_per_khz
-static hal_baseband_t d890_tap(void)
+#define CPK	2390		// the board's tx_counts_per_khz
+static hal_baseband_t tap_24k(void)
 {
 	hal_baseband_t bb;
 
@@ -81,13 +81,13 @@ static uint8_t send(const air_profile_t *p, const hal_baseband_t *bb)
 int main(void)
 {
 	const air_profile_t *p = &m17_air_mode.profile;
-	hal_baseband_t bb = d890_tap();
+	hal_baseband_t bb = tap_24k();
 	static double h[16 * 5 + 1];
 	uint32_t rng = 0x17171717u;
 	double unit = p->dev_outer_hz / 3.0 * CPK / 1000, se = 0, ss = 0;
 	uint8_t lead;
 
-	CHECK(air_softmodem_tx_fit(p, &bb) == AIR_FIT_TX, "M17 fits the D890's tap for transmit");
+	CHECK(air_softmodem_tx_fit(p, &bb) == AIR_FIT_TX, "M17 fits a 24 kHz tap for transmit");
 	// The samples against the pulse: without the path's corner to undo (its integrator would overshoot a long run)
 	bb.tx_hp_dhz = bb.tx_hp_hold_dhz = 0;
 	CHECK(air_softmodem_tx_fit(p, &bb) == AIR_FIT_TX, "and without the corner");
