@@ -238,12 +238,12 @@ manual are this size.
 ### DM-1701 languages
 
 The default image is English and Spanish. Chinese builds beside it: the app region is sectors 3-9, 720 KB, and the
-two languages leave room with the debug link on once satellite tracking, NXDN and SNMP are left out
+two languages leave room with the debug link on once satellite tracking, NXDN, P25 Phase 2 and SNMP are left out
 ([the feature matrix](../feature-matrix.md#whole-images)). Pick Chinese as the Radio language when you install with the
 web flasher ([Installing](02-installing.md)), or build it:
 
 ```
-make BOARD=dm1701 CONFIG_LANG_ZH=y CONFIG_LANG_DEFAULT_ZH=y CONFIG_SATELLITE_TLE=n CONFIG_NXDN=n CONFIG_SNMP=n
+make BOARD=dm1701 CONFIG_LANG_ZH=y CONFIG_LANG_DEFAULT_ZH=y CONFIG_SATELLITE_TLE=n CONFIG_NXDN=n CONFIG_SNMP=n CONFIG_P25_PHASE2=n
 ```
 
 The CI build (`board.toml [ci] extra`) builds the same image. A Chinese line is 16 pixels high, so while the radio is
@@ -295,7 +295,8 @@ Tested on one DM-1701, on air against the SDR bench where RF is involved:
 | USB network | The switch to network mode, the address from the computer (macOS) and ping |
 
 Partly checked: VOX. Silence and the radio's own beeps don't key it. Keying on a voice hasn't been checked.
-Each half of the split duplex repeater passes on air with one radio; a real pair of radios hasn't been tested.
+With split duplex built in (a custom build), each half of the split duplex repeater passes on air with one radio;
+a real pair of radios hasn't been tested.
 Host-tested only: IP over DMR to another radio and the services in USB network mode, control station mode, roaming,
 ARS and LRRP.
 
