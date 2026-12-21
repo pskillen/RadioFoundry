@@ -42,6 +42,7 @@ is `tools/bringup.py list --radio <id>`.
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `fm` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | partial, needs re-run | partial, needs re-run | fail | partial, needs re-run | partial, needs re-run | not recorded |
 | `ref_trim` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | not written | partial, needs re-run | not recorded |
+| `air_tx_shift` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `speaker_select` | ✕ | ✕ | ✕ | not recorded | ✕ | ✕ | ✕ | ✕ | ✕ | not written | ✕ | ✕ |
 | `subtone` | pass (seed) | pass (seed) | pass (seed) | not recorded | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
 | `fm_tx_tones` | not recorded | pass (seed) | not recorded | not recorded | not written | not recorded | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
@@ -330,6 +331,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `M17_VOICE` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `M17_CONTACTS` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `M17_STATIC_CODEC` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
+| `AIR_TX_SHIFT` | ● | ● | ● | ● | ○ | ● | ● | ● | ● | ● | ● | ● |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery | Supply | Battery | Battery | Battery |
 | Clock kept through power-off (board, no switch) | Yes | ? | Yes | ? | ? | ? | ? | ? | ? | ? | No (only while on) | Yes |
 <!-- end generated -->
@@ -344,6 +346,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | DTMF transmit from the keys | `DTMF` | 916 | — | MD-380: TX tone path not written |
 | FM VOX | `VOX` | 352 | 356 |  |
 | Frequency trim, Settings > Advanced | `REF_TRIM` | 2,012 | 2,356 | The hook on each radio, the page and the setting |
+| Soft modem offset, Settings > Advanced | `AIR_TX_SHIFT` | — | — | The setting and the board's hook; shown only on a radio whose board has the hook (AT-D890UV: 260 bytes). Needs P25, NXDN or YSF |
 | Air band AM receive (108-137 MHz) | `AM_RX` | 408* | — | Needs a receiver that does AM |
 | Broadcast FM receiver | `BCAST_FM` | ~0* | — | Needs a second receiver chip (DM-32's RDA5807M); glue not written yet |
 | Receive past the rated bands, Settings > Advanced | `RX_EXT` | 560 | — | Receive only, FM, off by default; ranges from each receiver chip's documents and, where measured, where its synthesizer locks. MD-380: no receiver range in its chip documents |
