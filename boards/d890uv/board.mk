@@ -23,8 +23,8 @@ BOARD_NAND_DIRS := drivers/flash/nand_sectors drivers/flash/nand_blocks drivers/
 D890UV_DEFS ?=
 MCU_DEFS   += $(D890UV_DEFS)
 # Expanded when used (MCU_DEFS is a recursive variable here): CONFIG_DMR is set after this file is read. The radio
-# task's deepest chain (a scan tuning P25 starts the SCT's PCM through the audio mux) is 2956 bytes: 828 words
-MCU_DEFS   += $(if $(filter y,$(CONFIG_DMR)),-DSTART_TASK_STACK=730 -DRADIO_TASK_STACK=828,-DSTART_TASK_STACK=672)
+# task's deepest chain (a scan tuning P25 starts the SCT's PCM through the audio mux) is 3000 bytes with M17 (2956 before): 836 words
+MCU_DEFS   += $(if $(filter y,$(CONFIG_DMR)),-DSTART_TASK_STACK=738 -DRADIO_TASK_STACK=836,-DSTART_TASK_STACK=672)
 # The UI task's deepest chain is 1736 bytes: with make stack-check's overhead and margin, 519 words; 522 leaves room
 # for FOTA's few more bytes
 MCU_DEFS   += -DUI_TASK_STACK_WORDS=522
