@@ -4773,6 +4773,11 @@ msgid "Freq trim"
 msgstr "Trim freq."
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_AIR_TX_SHIFT"
+msgid "Air TX shift"
+msgstr "Spost. TX air"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_SOUND"
 msgid "Sound"
 msgstr "Suono"

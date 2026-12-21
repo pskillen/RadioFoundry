@@ -4775,6 +4775,11 @@ msgid "Freq trim"
 msgstr "频率微调"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_AIR_TX_SHIFT"
+msgid "Air TX shift"
+msgstr "空口发射偏移"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_SOUND"
 msgid "Sound"
 msgstr "声音"

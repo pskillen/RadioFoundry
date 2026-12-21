@@ -34,6 +34,7 @@
 #include "radio/sigtone.h"
 #include "radio/mic_gain.h"
 #include "radio/ref_trim.h"
+#include "radio/air_shift.h"
 #include "radio/radio_am.h"
 #include "radio/radio_bands.h"
 #include "input/keyassign.h"
@@ -8269,6 +8270,12 @@ static const set_item_t s_advanced[] = {
 		UI_SET_REF_TRIM, -REF_TRIM_MAX_PPB,
 	       REF_TRIM_MAX_PPB, REF_TRIM_STEP_PPB, NULL),	// its own page (trim_screen); last: Up from the top
 #endif
+#if CONFIG_AIR_TX_SHIFT
+	// After Freq trim: on a radio with both, Freq trim stays last but one
+	NUMBER(TRN(SET_ROW_AIR_TX_SHIFT, "Air TX shift"),
+	       "soft modem p25 nxdn ysf m17 carrier frequency offset calibration hz", UI_SET_AIR_SHIFT,
+	       AIR_SHIFT_MIN_HZ, AIR_SHIFT_MAX_HZ, AIR_SHIFT_STEP_HZ, " Hz"),
+#endif
 #if RFOUNDRY_HWOPTS
 	// Only on radios with hardware options (hal_hwopt.h): last, so the rows above keep their places
 	ACTION(TRX(HW_TITLE, "Hardware"), "board revision", SA_HARDWARE),
@@ -8349,6 +8356,8 @@ static bool set_hidden(const set_item_t *s)
 #endif
 	if (s->type != ST_ACTION && s->id == UI_SET_REF_TRIM)
 		return !(feats() & UI_FEAT_REF_TRIM);	// only a radio whose board has the trim
+	if (s->type != ST_ACTION && s->id == UI_SET_AIR_SHIFT)
+		return !(feats() & UI_FEAT_AIR_SHIFT);	// only a radio whose board has the shift
 	return !board_has_battery() && s->type != ST_ACTION &&
 	       (s->id == UI_SET_BATTERY_SAVER || s->id == UI_SET_LOW_BATTERY);
 }
@@ -8719,6 +8728,8 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
 			break;
 		}
 #endif
+		if (s->id == UI_SET_AIR_SHIFT && v > 0)
+			sb_str(&b, "+");	// a shift, signed both ways: "+610 Hz"
 		sb_i32(&b, v);
 		if (s->unit != NULL)
 			sb_str(&b, s->unit);
@@ -9038,7 +9049,9 @@ static bool group_key(const input_event_t *ev)
 	}
 	if (ev->action == ACT_SELECT && (ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG)) {
 		set_editing = false;
-		if (set_value < lo || set_value > hi || (s->step > 1 && (set_value - lo) % s->step != 0)) {
+		// Air TX shift: any Hz in the range (the board's own value is off the 100 Hz grid the keys step on)
+		bool gridded = s->step > 1 && s->id != UI_SET_AIR_SHIFT;
+		if (set_value < lo || set_value > hi || (gridded && (set_value - lo) % s->step != 0)) {
 			// A typed value outside the range or between the steps: say what fits instead of guessing
 			static char msg[40];
 			sbuf_t b;
@@ -9047,7 +9060,7 @@ static bool group_key(const input_event_t *ev)
 			sb_i32(&b, lo);
 			sb_str(&b, TR(SET_TOAST_RANGE_TO, " to "));
 			sb_i32(&b, hi);
-			if (s->step > 1) {
+			if (gridded) {
 				sb_str(&b, TR(SET_TOAST_STEPS_OF, ", steps of "));
 				sb_i32(&b, s->step);
 			}
