@@ -20,6 +20,7 @@
 #include "radio/radio.h"
 #include "settings/settings.h"
 #include "radio/ref_trim.h"
+#include "radio/air_shift.h"
 #include "storage/storage.h"
 #include "crash/crash.h"
 #include "codeplug/codeplug.h"
@@ -295,6 +296,8 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	}
 	case UI_SET_REF_TRIM:
 		return ref_trim_clamp(SETTINGS_FIELD(ref_trim_ppb));
+	case UI_SET_AIR_SHIFT:		// stored as the difference from the board's own shift
+		return air_shift_clamp(air_shift_default() + SETTINGS_FIELD(air_shift_adj_hz));
 	case UI_SET_VFO_STEP: {
 		uint32_t step = SETTINGS_FIELD(vfo_step_hz);
 		return step >= 1000u && step <= 1000000u ? (int32_t)(step / 10u) : 0;
@@ -607,6 +610,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_REF_TRIM:
 		st = settings_begin();
 		st->ref_trim_ppb = ref_trim_clamp(value);
+		settings_end(hal_millis());
+		return true;
+	case UI_SET_AIR_SHIFT:
+		st = settings_begin();
+		st->air_shift_adj_hz = (int16_t)(air_shift_clamp(value) - air_shift_default());
 		settings_end(hal_millis());
 		return true;
 	case UI_SET_MIC_GAIN:

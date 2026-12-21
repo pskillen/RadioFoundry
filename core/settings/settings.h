@@ -263,6 +263,10 @@ typedef struct {
 	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
 	// record reads 0, no position yet). A restart starts here, past every position sent
 	uint32_t aes_mi_res;
+	// Settings > Advanced > Soft modem offset (radio/air_shift.h; appended): the difference from the board's own air
+	// carrier shift (hal_radio_t.air_tx_shift_hz), so an older record, 0, reads the board's value
+	int16_t air_shift_adj_hz;
+	uint8_t reserved12[2];
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

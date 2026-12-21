@@ -568,6 +568,9 @@ typedef enum {
 	// The fixed position's altitude in meters, POSITION_ALT_NONE = not set (Settings > Location > Fixed position;
 	// position_cfg_t.fix_alt_m). Satellite passes need it
 	UI_SET_POS_FIXED_ALT,
+	// A soft-modem transmission's carrier shift, Hz -2000..+3000 in 10 Hz steps, the board's own by default (Settings >
+	// Advanced > Soft modem offset, UI_FEAT_AIR_SHIFT, CONFIG_AIR_TX_SHIFT; settings_t.air_shift_adj_hz, radio/air_shift.h)
+	UI_SET_AIR_SHIFT,
 	UI_SET_COUNT
 } ui_setting_t;
 

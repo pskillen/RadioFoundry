@@ -4830,6 +4830,11 @@ msgid "RX past bands"
 msgstr "超频段接收"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_SOFT_MODEM_OFFSET"
+msgid "Soft modem offset"
+msgstr "调制解调偏移"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
 msgid "Freq trim"
 msgstr "频率微调"

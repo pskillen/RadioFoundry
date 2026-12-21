@@ -173,6 +173,8 @@ static char dtmf_on;		// tx_dtmf: the digit sounding
 static bool r_tx_dtmf(char digit) { dtmf_on = digit; return true; }
 static int16_t ref_trim_ppb = 1;	// ref_trim: the last trim (1: never called)
 static bool r_ref_trim(int16_t ppb) { ref_trim_ppb = ppb; return true; }
+static int32_t air_shift_hz = INT32_MIN;	// air_tx_shift: the last shift (INT32_MIN: never called)
+static void r_air_tx_shift(int32_t hz) { air_shift_hz = hz; }
 static bool (*direct_q)(void);	// hal_radio_t.dmr_direct_query: what the board asks as it keys a burst
 static void r_dmr_direct_query(bool (*q)(void)) { direct_q = q; }
 static int direct_now(void) { return direct_q != NULL ? direct_q() : -1; }	// the board's answer at a burst now
@@ -187,6 +189,7 @@ static uint16_t r_drive_level(uint32_t hz, uint8_t level)
 static hal_radio_t fake_radio = { .init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off,
 					.status = r_status, .audio = r_audio, .tx_tone = r_tx_tone,
 					.tx_tone_key = r_tx_tone_key, .tx_dtmf = r_tx_dtmf, .ref_trim = r_ref_trim,
+					.air_tx_shift = r_air_tx_shift, .air_tx_shift_hz = 610,
 					.dmr_direct_query = r_dmr_direct_query };
 
 // (fake_radio.volume is set by test_soft_volume only)
@@ -6102,6 +6105,27 @@ static void test_ui_glue(void)
 	CHECK(ref_trim_ppb == -2100);
 	CHECK(ui_svc_setting_set(UI_SET_REF_TRIM, 30000) && ui_svc_setting_get(UI_SET_REF_TRIM) == 10000);
 	CHECK(ui_svc_setting_set(UI_SET_REF_TRIM, -2100));
+#if CONFIG_AIR_TX_SHIFT
+	// The soft modem offset (radio-features.md 6.1.1): the board's 610 Hz until set, stored as the difference from it,
+	// 0 a shift of nothing, clamped to -2000..+3000, and applying it reaches the board
+	CHECK(ui_svc_feat_radio() & UI_FEAT_AIR_SHIFT);
+	CHECK(ui_svc_setting_get(UI_SET_AIR_SHIFT) == 610);
+	CHECK(ui_svc_setting_set(UI_SET_AIR_SHIFT, 1130) && ui_svc_setting_get(UI_SET_AIR_SHIFT) == 1130);
+	settings_read(&sv);
+	CHECK(sv.air_shift_adj_hz == 520);
+	ui_svc_apply(UI_SET_AIR_SHIFT, ui_svc_setting_get(UI_SET_AIR_SHIFT));
+	CHECK(air_shift_hz == 1130);
+	CHECK(ui_svc_setting_set(UI_SET_AIR_SHIFT, 0) && ui_svc_setting_get(UI_SET_AIR_SHIFT) == 0);
+	settings_read(&sv);
+	CHECK(sv.air_shift_adj_hz == -610);
+	CHECK(ui_svc_setting_set(UI_SET_AIR_SHIFT, 9000) && ui_svc_setting_get(UI_SET_AIR_SHIFT) == 3000);
+	CHECK(ui_svc_setting_set(UI_SET_AIR_SHIFT, -9000) && ui_svc_setting_get(UI_SET_AIR_SHIFT) == -2000);
+	CHECK(ui_svc_setting_set(UI_SET_AIR_SHIFT, 610));
+	settings_read(&sv);
+	CHECK(sv.air_shift_adj_hz == 0);
+#else
+	CHECK(!(ui_svc_feat_radio() & UI_FEAT_AIR_SHIFT));
+#endif
 #if CONFIG_DUAL_WATCH
 	// Dual watch's B, and whether the watch ran and which channel was selected (it comes back at power on)
 	CHECK(ui_svc_setting_set(UI_SET_DUAL_B, 37) && ui_svc_setting_get(UI_SET_DUAL_B) == 37);
@@ -7811,7 +7835,7 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(452);	// the settings records (page 1: 192 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
+	sim_flash_cut_after(456);	// the settings records (page 1: 196 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);

@@ -379,6 +379,10 @@ CONFIG_MBE := $(if $(filter y,$(CONFIG_IMBE) $(CONFIG_MBE2400) $(CONFIG_M17_VOIC
 # a CTCSS / DCS remover a mode's profile may ask for, in memory the mode's engine lends. On with YSF, the mode that
 # asks for them (needs an air-framed mode, and SUBTONE for the tone and code lists: without it YSF runs without them)
 CONFIG_AIR_RX_ADAPT ?= $(if $(filter y,$(CONFIG_SUBTONE)),$(CONFIG_YSF),n)
+# Settings > Advanced > Soft modem offset: the carrier shift of a soft-modem transmission (P25, NXDN, YSF), for a board
+# whose modulation input pulls an air carrier off frequency (needs an air-framed mode and the board's
+# hal_radio_t.air_tx_shift; docs/spec/radio-features.md 6.1.1)
+CONFIG_AIR_TX_SHIFT ?= $(CONFIG_AIR)
 # The synthesizer lock watch (radio_status_t.unlocked, docs/spec/radio-features.md 6.2.1): on with RX_EXT on a board whose
 # RF driver reports lock (BOARD_SYNTH_LOCK := y in its config.mk), where the extended ranges reach the synthesizer's edges
 CONFIG_SYNTH_LOCK := $(if $(filter y,$(BOARD_SYNTH_LOCK)),$(CONFIG_RX_EXT),n)
@@ -507,6 +511,7 @@ $(if $(and $(call feature_on,YSF),$(if $(call feature_on,DMR),,x)),$(error CONFI
 $(if $(and $(call feature_on,DPMR),$(if $(call feature_on,NXDN),,x)),$(error CONFIG_DPMR=y needs CONFIG_NXDN=y (its physical layer and voice path are NXDN's)))
 $(if $(and $(call feature_on,AIR_RX_ADAPT),$(if $(call feature_on,AIR),,x)),$(error CONFIG_AIR_RX_ADAPT=y needs CONFIG_P25=y, CONFIG_NXDN=y or CONFIG_YSF=y (an air-framed mode)))
 $(if $(and $(call feature_on,AIR_RX_ADAPT),$(if $(call feature_on,SUBTONE),,x)),$(error CONFIG_AIR_RX_ADAPT=y needs CONFIG_SUBTONE=y (the standard tone and code lists, core/radio/tones.c)))
+$(if $(and $(call feature_on,AIR_TX_SHIFT),$(if $(call feature_on,AIR),,x)),$(error CONFIG_AIR_TX_SHIFT=y needs CONFIG_P25=y, CONFIG_NXDN=y or CONFIG_YSF=y (an air-framed mode)))
 ifneq ($(call feature_on,DEBUGLINK),)
   ifeq ($(call feature_on,HOSTLINK),)
     $(error CONFIG_DEBUGLINK=y needs CONFIG_HOSTLINK=y)

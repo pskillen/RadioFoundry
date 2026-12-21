@@ -41,6 +41,7 @@
 #include "radio/sigtone.h"
 #include "radio/mic_gain.h"
 #include "radio/ref_trim.h"
+#include "radio/air_shift.h"
 #include "radio/radio_am.h"
 #include "radio/radio_bands.h"
 #include "input/keyassign.h"
@@ -8502,6 +8503,12 @@ static const set_item_t s_advanced[] = {
 #if CONFIG_RX_EXT
 	TOGGLE(TRN(SET_LABEL_RX_PAST_BANDS, "RX past bands"), "extended out of band receive range", UI_SET_RX_EXT),
 #endif
+#if CONFIG_AIR_TX_SHIFT
+	// Before Freq trim, which stays last (Up from the top reaches it); the rows above keep their places
+	NUMBER(TRN(SET_ROW_SOFT_MODEM_OFFSET, "Soft modem offset"),
+	       "air p25 nxdn ysf digital carrier frequency shift trim calibration hz", UI_SET_AIR_SHIFT,
+	       AIR_SHIFT_MIN_HZ, AIR_SHIFT_MAX_HZ, AIR_SHIFT_STEP_HZ, " Hz"),
+#endif
 #if CONFIG_REF_TRIM
 	NUMBER(TRN(SET_ROW_FREQ_TRIM, "Freq trim"), "frequency offset reference oscillator calibration ppm",
 		UI_SET_REF_TRIM, -REF_TRIM_MAX_PPB,
@@ -8587,6 +8594,8 @@ static bool set_hidden(const set_item_t *s)
 #endif
 	if (s->type != ST_ACTION && s->id == UI_SET_REF_TRIM)
 		return !(feats() & UI_FEAT_REF_TRIM);	// only a radio whose board has the trim
+	if (s->type != ST_ACTION && s->id == UI_SET_AIR_SHIFT)
+		return !(feats() & UI_FEAT_AIR_SHIFT);	// only a radio whose board has the soft modem offset
 	return !board_has_battery() && s->type != ST_ACTION &&
 	       (s->id == UI_SET_BATTERY_SAVER || s->id == UI_SET_LOW_BATTERY);
 }
@@ -8952,6 +8961,8 @@ static void set_value_text(const set_item_t *s, int32_t v, char *out, size_t len
 			break;
 		}
 #endif
+		if (s->id == UI_SET_AIR_SHIFT && v > 0)
+			sb_str(&b, "+");	// a shift, signed both ways: "+610 Hz"
 		sb_i32(&b, v);
 		if (s->unit != NULL)
 			sb_str(&b, s->unit);
