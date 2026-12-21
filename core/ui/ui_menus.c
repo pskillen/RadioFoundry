@@ -3400,6 +3400,7 @@ static char ced_m17_text_orig[M17_ADDR_CHARS_MAX + 1];
 #endif
 #endif
 
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 // A P25, NXDN or YSF channel's settings where none are stored: the default NAC both ways; NXDN at 9600 bit/s on RAN 1;
 // YSF DG-ID 0 both ways (all zero)
 static void ced_air_default(uint8_t mode)
@@ -3420,6 +3421,7 @@ static void ced_air_default(uint8_t mode)
 #endif
 	(void)mode;
 }
+#endif
 #endif
 static bool ced_keys_available;
 static uint8_t ced_rows[CE_COUNT];
