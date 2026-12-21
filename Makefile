@@ -172,6 +172,9 @@ endif
 ifeq ($(CONFIG_NXDN),y)
 CORE_DIRS += core/nxdn
 endif
+ifeq ($(CONFIG_M17),y)
+CORE_DIRS += core/m17
+endif
 ifeq ($(CONFIG_YSF),y)
 CORE_DIRS += core/ysf
 endif
@@ -474,7 +477,17 @@ endif
 BIN_SECTIONS ?= .isr_vector .text .rodata .ARM.extab .ARM .preinit_array .init_array .fini_array .data .ccmdata
 
 APP_OBJ := $(APP_SRC:%.c=$(BUILD)/%.o) $(APP_ASM:%.S=$(BUILD)/%.o)
-TP_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(filter %.c,$(PLATFORM_3P_SRC))) $(patsubst %.s,$(BUILD)/%.o,$(filter %.s,$(PLATFORM_3P_SRC)))
+# c2fx, the M17 codec: its source lists come from the pin's c2fx.mk (names stable across 1.x). The decoder always, the
+# encoder with the static codec, never its DSP kernels: core/mbe supplies them (-DC2FX_EXTERNAL_DSP, m17_codec_port.c).
+# A query goal without submodules finds no c2fx.mk; a build stops at TP_CHECK first
+ifeq ($(CONFIG_M17_VOICE),y)
+-include $(if $(filter c2fx,$(TP_FROM_SHARED)),$(TP_SHARED),third_party)/c2fx/c2fx.mk
+M17_CODEC_FLAGS := $(if $(filter y,$(CONFIG_M17_STATIC_CODEC)),,-DC2FX_NO_ENCODER) $(call TP_INCLUDES,-Ithird_party/c2fx/include)
+M17_CODEC_SRC := $(addprefix third_party/c2fx/,$(C2FX_SRCS_DECODER) \
+	$(if $(filter y,$(CONFIG_M17_STATIC_CODEC)),$(C2FX_SRCS_ENCODER)))
+M17_CODEC_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(M17_CODEC_SRC))
+endif
+TP_OBJ := $(patsubst %.c,$(BUILD)/%.o,$(filter %.c,$(PLATFORM_3P_SRC))) $(patsubst %.s,$(BUILD)/%.o,$(filter %.s,$(PLATFORM_3P_SRC))) $(M17_CODEC_OBJ)
 OBJ := $(APP_OBJ) $(TP_OBJ)
 # The text keys each source compiles in this configuration (tools/i18n.py --used): the language tables hold only those
 # keys' strings, so a switch that is off leaves its text out. i18n.c includes the tables, so it is not scanned
@@ -516,8 +529,8 @@ VERSION_TR := $(filter $(VERSION_OBJ:.o=.tr),$(TR_USED))
 BUILD_INFO_TR := $(filter $(BUILD)/core/hostlink/build_info.tr,$(TR_USED))
 ifeq ($(filter clean test print-config print-cc print-unsupported print-not-written print-required print-maximal-skip print-maximal-vars \
 	print-vars,$(MAKECMDGOALS)),)
-$(shell mkdir -p $(BUILD); echo '$(CC) $(CFLAGS_APP) $(CFLAGS_3P) $(LDFLAGS)' | cmp -s - $(BUILD)/flags || \
-	{ echo '$(CC) $(CFLAGS_APP) $(CFLAGS_3P) $(LDFLAGS)' > $(BUILD)/flags; \
+$(shell mkdir -p $(BUILD); echo '$(CC) $(CFLAGS_APP) $(CFLAGS_3P) $(LDFLAGS) $(M17_CODEC_PLATFORM_FLAGS) $(C2FX_OPT)' | cmp -s - $(BUILD)/flags || \
+	{ echo '$(CC) $(CFLAGS_APP) $(CFLAGS_3P) $(LDFLAGS) $(M17_CODEC_PLATFORM_FLAGS) $(C2FX_OPT)' > $(BUILD)/flags; \
 	rm -f $(OBJ) $(TR_USED); })
 VERSION_STAMP := $(RFOUNDRY_VERSION) $(RFOUNDRY_RELEASE) $(RFOUNDRY_GIT_TIME) $(RFOUNDRY_GIT_SOURCE) $(RFOUNDRY_GIT_REPO)
 $(shell echo '$(VERSION_STAMP)' | cmp -s - $(BUILD)/version || { echo '$(VERSION_STAMP)' > $(BUILD)/version; \
@@ -554,6 +567,16 @@ $(shell python3 tools/gen_http_assets.py $(BUILD)/gen/http_assets_gen.h \
 endif
 endif
 $(APP_OBJ) $(TP_OBJ) $(TR_USED): $(BUILD)/flags
+# Unlike the other third-party code, c2fx builds with firmware warnings enabled. M17_CODEC_PLATFORM_FLAGS is the
+# platform's code generation for these objects alone (platform/<platform>/platform.mk, empty here); C2FX_OPT, a bench
+# experiment, comes last. C2FX_INCLUDE_DIRS (c2fx.mk) are the directories c2fx's own files need
+$(M17_CODEC_OBJ): CFLAGS_3P = $(CFLAGS_APP) $(M17_CODEC_FLAGS) -DC2FX_EXTERNAL_DSP \
+	$(call TP_INCLUDES,$(addprefix -Ithird_party/c2fx/,$(C2FX_INCLUDE_DIRS))) $(M17_CODEC_PLATFORM_FLAGS) $(C2FX_OPT)
+$(BUILD)/core/mbe/m17_codec_port.o $(BUILD)/core/mbe/mbe_dsp.o $(BUILD)/core/mbe/mbe_tab.o: CFLAGS_APP += $(C2FX_OPT)
+# The sources that include the codec's header; their text-key scans need the same include directory and defines
+M17_CODEC_USERS := $(addprefix $(BUILD)/core/,radio/radio_m17.o m17/m17_bench.o m17/m17Voice.o debuglink/debuglink_m17_bench.o \
+	debuglink/debuglink_view_m17.o debuglink/debuglink_view_m17_rx.o)
+$(M17_CODEC_USERS) $(filter $(M17_CODEC_USERS:.o=.tr),$(TR_USED)): CFLAGS_APP += $(M17_CODEC_FLAGS)
 $(BUILD)/core/hostlink/build_info.o $(BUILD_INFO_TR): CFLAGS_APP += -DRFOUNDRY_FEATURES_OFF=\"$(RFOUNDRY_OFF)\" -DRFOUNDRY_PRESET=\"$(RFOUNDRY_PRESET)\"
 $(VERSION_OBJ) $(VERSION_TR): $(BUILD)/version
 $(VERSION_OBJ) $(VERSION_TR): CFLAGS_APP += -DRFOUNDRY_GIT=\"$(RFOUNDRY_VERSION)\" -DRFOUNDRY_GIT_ID=$(RFOUNDRY_GIT_ID) -DRFOUNDRY_GIT_DIRTY=$(RFOUNDRY_GIT_DIRTY) \
@@ -576,6 +599,11 @@ $(TARGET).bin: $(TARGET).elf
 ifneq ($(BOOT_STAGE),)
 include boot/boot.mk
 endif
+
+# Extra optimization for the c2fx decoder and its MBE glue (bench experiments; empty leaves default flags), and the
+# platform's code generation flags for the c2fx objects alone (empty on this platform)
+C2FX_OPT ?=
+M17_CODEC_PLATFORM_FLAGS ?=
 
 # Hot code builds $(OPT_HOT) where the rest is $(OPT): DSP and FEC kernels that run per sample or per burst, where
 # unrolling and scheduling pay for their flash. LTO keeps each function's level
