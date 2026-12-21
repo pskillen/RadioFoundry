@@ -8265,16 +8265,16 @@ static const set_item_t s_advanced[] = {
 #if CONFIG_RX_EXT
 	TOGGLE(TRN(SET_LABEL_RX_PAST_BANDS, "RX past bands"), "extended out of band receive range", UI_SET_RX_EXT),
 #endif
+#if CONFIG_AIR_TX_SHIFT
+	// Before Freq trim, which stays last (Up from the top reaches it); the rows above keep their places
+	NUMBER(TRN(SET_ROW_AIR_TX_SHIFT, "Air TX shift"),
+	       "soft modem p25 nxdn ysf m17 carrier frequency offset calibration hz", UI_SET_AIR_SHIFT,
+	       AIR_SHIFT_MIN_HZ, AIR_SHIFT_MAX_HZ, AIR_SHIFT_STEP_HZ, " Hz"),
+#endif
 #if CONFIG_REF_TRIM
 	NUMBER(TRN(SET_ROW_FREQ_TRIM, "Freq trim"), "frequency offset reference oscillator calibration ppm",
 		UI_SET_REF_TRIM, -REF_TRIM_MAX_PPB,
 	       REF_TRIM_MAX_PPB, REF_TRIM_STEP_PPB, NULL),	// its own page (trim_screen); last: Up from the top
-#endif
-#if CONFIG_AIR_TX_SHIFT
-	// After Freq trim: on a radio with both, Freq trim stays last but one
-	NUMBER(TRN(SET_ROW_AIR_TX_SHIFT, "Air TX shift"),
-	       "soft modem p25 nxdn ysf m17 carrier frequency offset calibration hz", UI_SET_AIR_SHIFT,
-	       AIR_SHIFT_MIN_HZ, AIR_SHIFT_MAX_HZ, AIR_SHIFT_STEP_HZ, " Hz"),
 #endif
 #if RFOUNDRY_HWOPTS
 	// Only on radios with hardware options (hal_hwopt.h): last, so the rows above keep their places
