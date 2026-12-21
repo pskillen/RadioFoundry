@@ -24,9 +24,10 @@
 #define DPMR_CCH_SYMS		36		// the control channel field, 72 bits
 #define DPMR_END_SYMS		36		// the end information, twice 36 bits
 #define DPMR_TCH_SYMS		36		// one 72-bit voice frame
-// A header from its FS1: FS1, HI0, the channel code, HI1. The receiver looks for FS1's first half (dpmr_rx.c says
-// why)
+// A header from its FS1: FS1, HI0, the channel code, HI1. The receiver looks for the preamble's last eight symbols
+// and FS1's first half (dpmr_rx.c says why)
 #define DPMR_FS1_HEAD_SYMS	12
+#define DPMR_LEAD_SYMS		(8 + DPMR_FS1_HEAD_SYMS)
 #define DPMR_HDR_SYMS		(DPMR_FS1_SYMS + 2 * DPMR_HI_SYMS + DPMR_FS_SYMS)
 #define DPMR_HDR_HI0_SYM	DPMR_FS1_SYMS
 #define DPMR_HDR_CC_SYM		(DPMR_HDR_HI0_SYM + DPMR_HI_SYMS)

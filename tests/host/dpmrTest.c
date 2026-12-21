@@ -132,19 +132,27 @@ static void testSyncs(void)
 	// What the framer looks for is what the codec sends
 	const air_profile_t *p = &dpmr_air_mode.profile;
 
-	CHECK(p->nsyncs == 3 && p->sync[0].nsyms == 12 && !memcmp(p->sync[0].syms, dpmr_fs1, 3) &&
-	      (p->sync[0].flags & AIR_SYNC_START_ONLY), "the profile's FS1 (its first half)");
+	// The header's: the preamble's last eight symbols, then FS1's first half, the frame starting at FS1
+	CHECK(p->nsyncs == 3 && p->sync[0].nsyms == 20 && p->sync[0].frame_at == 8 && p->sync[0].syms[0] == 0x5F &&
+	      p->sync[0].syms[1] == 0x5F && !memcmp(&p->sync[0].syms[2], dpmr_fs1, 3) &&
+	      (p->sync[0].flags & AIR_SYNC_START_ONLY), "the profile's FS1 (the preamble's tail and its first half)");
 	CHECK(p->sync[1].nsyms == 12 && !memcmp(p->sync[1].syms, dpmr_fs2, 3), "the profile's FS2");
 	CHECK(p->sync[2].nsyms == 12 && !memcmp(p->sync[2].syms, dpmr_fs3, 3), "the profile's FS3");
 	// 12.2: 2400 symbols/s, 1050 Hz, root raised cosine 0.2
 	CHECK(p->sym_rate == 2400 && p->levels == 4 && p->dev_outer_hz == 1050 && p->shape == AIR_SHAPE_RRC &&
 	      p->shape_param == 20, "the physical layer of 12.2");
-	// No pattern looked for is within two symbols of another, or of the preamble at any of its four phases
+	// No pattern looked for is within two symbols of another (over the shorter one's length, and FS1's half against
+	// the others too), or of the preamble at any of its four phases
+	for (uint8_t k = 0, d2 = 0, d3 = 0; k < 12; k++) {
+		d2 += air_sym_get(dpmr_fs1, k) != air_sym_get(dpmr_fs2, k);
+		d3 += air_sym_get(dpmr_fs1, k) != air_sym_get(dpmr_fs3, k);
+		CHECK(k < 11 || (d2 >= 3 && d3 >= 3), "FS1's first half is %u and %u symbols from FS2 and FS3", d2, d3);
+	}
 	for (uint8_t i = 0; i < p->nsyncs; i++) {
 		for (uint8_t j = 0; j < p->nsyncs + 4; j++) {
-			uint8_t d = 0;
+			uint8_t d = 0, n = j < p->nsyncs && p->sync[j].nsyms < p->sync[i].nsyms ? p->sync[j].nsyms : p->sync[i].nsyms;
 
-			for (uint8_t k = 0; k < 12; k++) {
+			for (uint8_t k = 0; k < n; k++) {
 				uint8_t other = j < p->nsyncs ? air_sym_get(p->sync[j].syms, k) : (uint8_t)(((k + j) & 2) ? 3 : 1);
 
 				d += air_sym_get(p->sync[i].syms, k) != other;

@@ -10,6 +10,10 @@
 // is wrong at every change of level. All of FS1 has eleven changes: its fit sat at the limit, and behind a
 // discriminator tap's high-pass one header in eight was missed at a noise that loses no frame after it. The first
 // half has three. The header information's CRC and the channel code behind it keep a false one from starting a call.
+// The pattern starts with the preamble's last eight symbols (frame_at): twenty symbols are long enough that payload
+// and noise don't match it, which a modem chip that sets its symbol timing by a transmission's opening pattern needs
+// (a twelve-symbol one would move the timing about once in some seconds of a call), and the soft modem finds the
+// header at a little more noise with them than without. Three symbols apart from the preamble alone at its nearest.
 
 #include "dpmr.h"
 
@@ -114,8 +118,9 @@ const air_mode_t dpmr_air_mode = {
 		.idle = 0x5F,			// the preamble's pattern (6.1.6)
 		.nsyncs = 3,
 		.sync = {
-			{ .id = SYNC_FS1, .nsyms = DPMR_FS1_HEAD_SYMS, .max_errs = 1, .flags = AIR_SYNC_START_ONLY, .frame_at = 0,
-			  .syms = { 0x57, 0xFF, 0x5F } },
+			{ .id = SYNC_FS1, .nsyms = DPMR_LEAD_SYMS, .max_errs = 1, .flags = AIR_SYNC_START_ONLY,
+			  .frame_at = DPMR_LEAD_SYMS - DPMR_FS1_HEAD_SYMS,
+			  .syms = { 0x5F, 0x5F, 0x57, 0xFF, 0x5F } },
 			{ .id = SYNC_FS2, .nsyms = DPMR_FS_SYMS, .max_errs = 1, .frame_at = 0, .syms = { 0x5F, 0xF7, 0x7D } },
 			{ .id = SYNC_FS3, .nsyms = DPMR_FS_SYMS, .max_errs = 1, .frame_at = 0, .syms = { 0x7D, 0xDF, 0xF5 } },
 		},
