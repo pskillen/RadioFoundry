@@ -3926,7 +3926,7 @@ static void test_dmr_voice_features(void)
 
 	// A target that is a contact with a timeslot override uses it, picked by its ID as the screens do (issue 394); the
 	// channel is on slot 1. A talkgroup with no override, and one that is no contact, keep the channel's slot
-	added_contact = (contact_t){ "Net TS2", 3200, CONTACT_GROUP, 2 };
+	added_contact = (contact_t){ "Net TS2", 3200, CONTACT_GROUP, 2, 0 };
 	req(RREQ_DMR_TARGET, 3200);
 	run(20);
 	CHECK(d->target_manual && d->target_id == 3200 && d->ts == 2);

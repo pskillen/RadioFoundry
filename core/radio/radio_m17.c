@@ -42,9 +42,6 @@ typedef struct {
 #if CONFIG_M17_VOICE
 	radio_m17_voice_mem_t voice;
 	m17_engine_hooks_t hooks;	// packet and voice, merged for this session; the pointer must outlive it
-#if RFOUNDRY_NO_PCM
-	int16_t pcm[HAL_DMR_PCM_WORDS];	// the DMR modem's PCM stream's block (modem_audio below)
-#endif
 #endif
 } m17_block_t;
 
@@ -53,8 +50,10 @@ _Static_assert(sizeof(m17_block_t) <= 4096, "M17 engine block does not fit a len
 #if CONFIG_M17_VOICE && RFOUNDRY_NO_PCM
 // A board with no PCM path of its own (a baseband that sends the microphone's 8 kHz blocks and plays
 // the MCU's on the speaker) takes M17 voice over the modem's PCM stream, as P25's full-rate voice does
-// (radio_imbe.c): the block it runs in is the session's, set at begin. DMR is stopped while either runs. The audio
+// (radio_imbe.c): DMR is stopped while either runs. The audio
 // task and the radio task never use the shim at once: the stream starts and stops in the radio task's calls
+// The stream's block is static, not in the session's lent memory: that block has to stay as it is (m17_block_t)
+static int16_t modem_pcm_blk[HAL_DMR_PCM_WORDS] __attribute__((aligned(4)));
 static int16_t *modem_blk;
 static bool modem_used;
 
@@ -75,12 +74,14 @@ bool radio_m17_modem_pcm(void)
 	return modem_used;
 }
 
+#if CONFIG_M17_STATIC_CODEC
 // A transmission on the modem stream's microphone, from before key-up to after the board's tx_off
 static void modem_pcm_tx(bool on)
 {
 	if (modem_used && board.dmr->pcm_tx != NULL)
 		board.dmr->pcm_tx(on);
 }
+#endif
 #else
 bool radio_m17_modem_pcm(void)
 {
@@ -354,7 +355,7 @@ void radio_m17_init(void)
 	applied = defaults;
 #if CONFIG_M17_VOICE
 #if RFOUNDRY_NO_PCM
-	modem_blk = NULL;
+	modem_blk = modem_pcm_blk;
 	modem_used = board.audio == NULL && board.dmr != NULL && board.dmr->pcm_start != NULL &&
 		     board.dmr->pcm_stop != NULL;
 	m17VoiceInit(modem_used ? &modem_audio : board.audio);
@@ -747,9 +748,6 @@ bool radio_m17_begin(const radio_m17_settings_t *base, uint64_t dst)
 		return false;
 	}
 	memset(b, 0, sizeof *b);
-#if CONFIG_M17_VOICE && RFOUNDRY_NO_PCM
-	modem_blk = b->pcm;
-#endif
 	params(base, dst, &cfg);
 #if CONFIG_M17_STATIC_CODEC
 	m17_engine_init(&b->tx, &cfg, m17VoiceHooks(), b);
