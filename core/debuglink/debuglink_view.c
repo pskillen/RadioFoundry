@@ -8,6 +8,7 @@
 #include "app/temp.h"
 #include "hal_time.h"
 #include "debuglink/debuglink.h"
+#include "debuglink/debuglink_m17_bench.h"
 #include "hostlink/hostlink.h"
 #include "input/input.h"
 #include "ui/ui.h"
@@ -65,7 +66,7 @@ static const char *state_key(uint8_t s)
 // The channel's mode (radio_mode_t) as the view names it
 static const char *mode_key(uint8_t m)
 {
-	static const char *const names[] = { "fm", "dmr", "p25", "nxdn", "ysf" };
+	static const char *const names[] = { "fm", "dmr", "p25", "nxdn", "ysf", "m17" };
 	return m < sizeof(names) / sizeof(names[0]) ? names[m] : "?";
 }
 
@@ -76,9 +77,10 @@ static const char *deny_key(uint8_t d)
 					     "battery", "am", "bcast", "sfr_rpt", "hwopt", "refused", "ceased", "bench",
 					     "trunk", "air_no_tx", "aes_key", "aes_wait", "not_dmr",
 					     "data_encrypted", "modem_fault", "modem_version", "no_pa_cal",
-					     "unlocked", "no_callsign" };
-	// A reason added to tx_deny_t (radio.h) needs its name here, at its place: a merge of two new ones keeps both
-	_Static_assert(sizeof(names) / sizeof(names[0]) == TXDENY_NO_CALLSIGN + 1, "a name for each tx_deny_t");
+					     "unlocked", "no_callsign", "m17_call", "m17_no_mem" };
+	// A reason added to tx_deny_t (radio.h) needs its name here, at its place: a merge of two new ones keeps both.
+	// m17_no_mem is the last, built only with M17 voice
+	_Static_assert(sizeof(names) / sizeof(names[0]) == TXDENY_M17_CALL + 2u, "a name for each tx_deny_t");
 	return d < sizeof(names) / sizeof(names[0]) ? names[d] : "?";
 }
 
@@ -910,6 +912,22 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		break;
 	case DL_VIEW_FOTA:
 		debuglink_view_fota(t);
+		break;
+	case DL_VIEW_M17:
+		debuglink_view_m17(v, t);
+		break;
+	case DL_VIEW_M17_CAL:
+#if CONFIG_M17_VOICE && CONFIG_DEBUGLINK
+		// The bench result lives here, not in the m17 view: with the packet keys that one outgrew a reply and cut
+		// them off (truncated=1). Both together are under 1,000 bytes at their widest values.
+		debuglink_m17_cal_view(t);
+		debuglink_m17_bench_view(t);
+#else
+		dl_text(t, "m17_cal.built=0\n");
+#endif
+		break;
+	case DL_VIEW_M17_RX:
+		debuglink_view_m17_rx(t);
 		break;
 	case DL_VIEW_USRP:
 #if CONFIG_NET_USRP
