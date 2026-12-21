@@ -42,6 +42,7 @@
 #include "rf/rssi_cal/rssi_cal.h"
 #include "radio/pa_sweep.h"
 #include "radio/apc_ramp.h"
+#include "radio/air_shift.h"
 #if CONFIG_AIR
 #include "air/air_tap.h"
 #endif
@@ -1223,8 +1224,18 @@ static bool dmr_tx(uint32_t hz, uint16_t dac)
 }
 #endif
 
-// The line input holds an air transmission's carrier this far low once settled; the synthesizer goes up as much
-#define AIR_TX_SHIFT_HZ	610u
+// The line input holds an air transmission's carrier this far low once settled; the synthesizer goes up as much. The
+// pull differs from radio to radio: this is the board's default for hal_radio_t.air_tx_shift, which Settings >
+// Advanced > Soft modem offset replaces from the next air key-up
+#define AIR_TX_SHIFT_HZ	610
+static volatile int32_t air_shift_hz = AIR_TX_SHIFT_HZ;
+
+#if CONFIG_AIR_TX_SHIFT
+static void air_tx_shift(int32_t hz)
+{
+	air_shift_hz = hz;
+}
+#endif
 
 static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 {
@@ -1296,7 +1307,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 	tx_line = air;
 	wx4818n_path(c, true, false);
 	wx4818n_mode(c, false);
-	wx4818n_tune(c, trimmed(hz) + (air ? AIR_TX_SHIFT_HZ : 0u));
+	wx4818n_tune(c, air_shift_tune_hz(trimmed(hz), air, air_shift_hz));
 	rfbus_write(c->bus, 0x48, air ? R48_AIR : R48_NARROW);
 	band_tables(c, hz, false);
 	wx4818n_compander(c, wide && !air, true);
@@ -2046,6 +2057,10 @@ const hal_radio_t d890uv_radio = {
 	.beep_tone = beep_tone,
 #if CONFIG_DMR
 	.mic_gain = d890uv_modem_mic_gain,
+#endif
+#if CONFIG_AIR_TX_SHIFT
+	.air_tx_shift = air_tx_shift,
+	.air_tx_shift_hz = AIR_TX_SHIFT_HZ,
 #endif
 	.beep_lead_ms = BEEP_LEAD_MS,
 	.dmr_tx_deaf = true,	// chip 0 stays in transmit for the whole keying (dmr_tx)
