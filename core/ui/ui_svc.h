@@ -64,6 +64,7 @@ extern radio_view_t ui_svc_view;
 #define UI_FEAT_YSF		(1u << 25)	// YSF on this board (CONFIG_YSF, radio_ysf_fits): the same
 #define UI_FEAT_M17		(1u << 26)	// M17 on this board (CONFIG_M17, radio_m17_fits): the same
 #define UI_FEAT_M17_PACKET	(1u << 27)	// M17 packet receive enabled and supported by the board
+#define UI_FEAT_AIR_SHIFT	(1u << 28)	// an air carrier shift (hal_radio_t.air_tx_shift, radio/air_shift.h): Soft modem offset
 uint32_t ui_svc_features(void);
 // The parts of it each package reports (ui_svc_features ORs them): dmr-voice / radio core, dmr-data, storage-cps,
 // radio-features
@@ -544,6 +545,9 @@ typedef enum {
 	// Our position sent in YSF DN calls 0 / 1 (Settings > Location and quick settings, CONFIG_YSF; the position
 	// service's, as UI_SET_POS_DMR_CALLS)
 	UI_SET_POS_YSF_CALLS,
+	// A soft-modem transmission's carrier shift, Hz -2000..+3000 in 10 Hz steps, the board's own by default (Settings >
+	// Advanced > Soft modem offset, UI_FEAT_AIR_SHIFT, CONFIG_AIR_TX_SHIFT; settings_t.air_shift_adj_hz, radio/air_shift.h)
+	UI_SET_AIR_SHIFT,
 	UI_SET_COUNT
 } ui_setting_t;
 

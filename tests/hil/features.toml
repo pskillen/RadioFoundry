@@ -39,6 +39,12 @@ switch = "REF_TRIM"
 hardware = "a reference oscillator the board can trim (hal_radio_t.ref_trim)"
 spec = "docs/spec/radio-features.md"
 
+[feature.air_tx_shift]
+switch = "AIR_TX_SHIFT"
+spec = "docs/spec/radio-features.md"
+source = ["core/radio/air_shift.c", "core/radio/air_shift.h"]
+manual = ["On a P25 channel, measure the carrier on an SDR against an FM transmission on the same frequency, then raise Settings > Advanced > Soft modem offset by 100 Hz: the next P25 transmission moves 100 Hz up, and FM and DMR transmissions stay where they were"]
+
 [feature.speaker_select]
 switch = "SPEAKER_SELECT"
 hardware = "a speaker besides the one in the radio's body, switched by the board (hal_radio_t.speaker_select)"

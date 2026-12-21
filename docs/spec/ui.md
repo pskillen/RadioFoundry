@@ -778,6 +778,9 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
   GPS options are stored but act on nothing (no GPS owner); they are dimmed on boards without `CAP_GPS`.
 - Freq trim (Advanced, the last row: Up from the top) is shown only on a radio whose board has `hal_radio_t.ref_trim`
   (`UI_FEAT_REF_TRIM`). The row shows the trim in ppm and opens the Freq Trim page (`freq-trim`, section 2).
+- Soft modem offset (Advanced, just above Freq trim) is shown only on a radio whose board has `hal_radio_t.air_tx_shift`
+  (`UI_FEAT_AIR_SHIFT`). A number row in Hz, signed ("+610 Hz", "0 Hz", "-90 Hz"), 10 Hz a step, the board's own
+  value by default (radio-features.md 6.1.1).
 - Voice prompts are dimmed ("Voice prompts aren't built yet: no recorded speech").
 - Theme switches the color palette (dark, light, high contrast, night). Night is four shades of pure red on black
   (red 255, 176, 112, 56; green and blue 0), for eyes adapted to the dark: the meanings other themes give hues take

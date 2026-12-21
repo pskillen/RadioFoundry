@@ -4768,6 +4768,11 @@ msgid "RX past bands"
 msgstr "RX hors bandes"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_SOFT_MODEM_OFFSET"
+msgid "Soft modem offset"
+msgstr "Décalage modem SW"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
 msgid "Freq trim"
 msgstr "Ajustement fréq."
