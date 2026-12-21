@@ -432,6 +432,10 @@
 #ifndef CONFIG_AIR_RX_ADAPT
 #define CONFIG_AIR_RX_ADAPT		0
 #endif
+// AIR_TX_SHIFT: Settings > Advanced > Air TX shift, a soft-modem transmission's carrier shift (radio/air_shift.h)
+#ifndef CONFIG_AIR_TX_SHIFT
+#define CONFIG_AIR_TX_SHIFT		CONFIG_AIR
+#endif
 #ifndef CONFIG_IMBE
 #define CONFIG_IMBE			(CONFIG_P25 || CONFIG_YSF)
 #endif
@@ -602,6 +606,9 @@
 #endif
 #if CONFIG_AIR_RX_ADAPT && !CONFIG_AIR
 #error "CONFIG_AIR_RX_ADAPT needs CONFIG_P25, CONFIG_NXDN or CONFIG_YSF (an air-framed mode)"
+#endif
+#if CONFIG_AIR_TX_SHIFT && !CONFIG_AIR
+#error "CONFIG_AIR_TX_SHIFT needs CONFIG_P25, CONFIG_NXDN, CONFIG_YSF or CONFIG_M17 (an air-framed mode)"
 #endif
 #if CONFIG_AIR_RX_ADAPT && !CONFIG_SUBTONE
 #error "CONFIG_AIR_RX_ADAPT needs CONFIG_SUBTONE (the standard tone and code lists, core/radio/tones.c)"

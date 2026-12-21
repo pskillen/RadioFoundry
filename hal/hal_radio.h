@@ -159,6 +159,14 @@ typedef struct {
 	// it now (false) or at the next tune (true: the caller asks the radio task for one, radio_req_retune). NULL = the
 	// radio has no trim
 	bool (*ref_trim)(int16_t ppb);
+	// Optional, both or neither: the carrier shift of a soft-modem transmission (P25, NXDN, YSF, M17: an air session
+	// keyed in FM), Hz, positive raises the synthesizer. For a board whose modulation input pulls an air carrier off
+	// frequency: the synthesizer is moved by the shift so the carrier lands on the channel. air_tx_shift_hz is the
+	// board's own value, which the Air TX shift setting starts from (core/radio/air_shift.h; -2000..+3000). The board
+	// only stores it and applies it at the next air key-up, so any task may call it. FM and DMR never take it. NULL = no
+	// shift, and no setting
+	void (*air_tx_shift)(int32_t hz);
+	int16_t air_tx_shift_hz;
 	// Optional, both or neither: the PA drive, in the board's own units (its power control DAC counts), for transmit
 	// power calibration with a wattmeter (docs/testing/power-calibration.md). tx_drive_level: the drive the board uses
 	// for a power level at a transmit frequency, 0 when it has none (no calibration, out of band). tx_drive: the drive
