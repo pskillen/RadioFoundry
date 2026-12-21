@@ -196,7 +196,7 @@ M17MSG  := $(M17DECODE) $(CORE)/radio/radio_m17_msg.c
 M17MSG_HEADERS := $(CORE)/radio/radio_m17_msg.h $(CORE)/radio/radio_m17_msg_decode.h
 M17MSG_FLAGS := -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -I$(ROOT)/hal -Wshadow
 
-# M17 through the air tap's transmitter on the AT-D890UV's baseband numbers: it fits (AIR_FIT_TX), the outer symbols and the pulse
+# M17 through the air tap's transmitter on a 24 kHz tap's numbers: it fits (AIR_FIT_TX), the outer symbols and the pulse
 TESTS   += m17TapTxTest
 m17TapTxTest: m17TapTxTest.c $(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_framer.c $(CORE)/m17/m17_air.c \
               $(M17ENG) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_softmodem.h $(CORE)/dsp/fxp.h $(ROOT)/hal/hal_baseband.h
