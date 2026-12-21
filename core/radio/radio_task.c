@@ -83,6 +83,9 @@ static radio_p25_settings_t pending_p25;	// radio_req_p25_settings -> the radio 
 #if CONFIG_NXDN
 static radio_nxdn_settings_t pending_nxdn;	// radio_req_nxdn_settings -> the radio task, under view_lock
 #endif
+#if CONFIG_DPMR
+static radio_dpmr_settings_t pending_dpmr;	// radio_req_dpmr_settings -> the radio task, under view_lock
+#endif
 #if CONFIG_YSF
 static radio_ysf_settings_t pending_ysf;	// radio_req_ysf_settings -> the radio task, under view_lock
 static struct { uint8_t cmd; uint32_t arg; char text[YSF_WX_TEXT_LEN + 1]; } pending_wx;	// radio_req_ysf_wx
@@ -352,6 +355,15 @@ static void radio_task(void *arg)
 					n = pending_nxdn;
 					xSemaphoreGive(view_lock);
 					radio_nxdn_set_settings(&n);
+					radio_sm_request(&sm, &req, hal_millis());
+#endif
+#if CONFIG_DPMR
+				} else if (req.type == RREQ_DPMR_SET) {
+					radio_dpmr_settings_t d;
+					xSemaphoreTake(view_lock, portMAX_DELAY);
+					d = pending_dpmr;
+					xSemaphoreGive(view_lock);
+					radio_dpmr_set_settings(&d);
 					radio_sm_request(&sm, &req, hal_millis());
 #endif
 #if CONFIG_YSF
@@ -876,6 +888,18 @@ void radio_req_nxdn_settings(const radio_nxdn_settings_t *s)
 	pending_nxdn = *s;
 	xSemaphoreGive(view_lock);
 	post(RREQ_NXDN_SET, 0, pdMS_TO_TICKS(50));
+}
+#endif
+#if CONFIG_DPMR
+void radio_req_dpmr_settings(const radio_dpmr_settings_t *s)
+{
+	if (view_lock == NULL) {
+		return;
+	}
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	pending_dpmr = *s;
+	xSemaphoreGive(view_lock);
+	post(RREQ_DPMR_SET, 0, pdMS_TO_TICKS(50));
 }
 #endif
 #if CONFIG_YSF
