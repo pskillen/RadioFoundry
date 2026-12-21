@@ -5,7 +5,7 @@
 Scan, the FM transmit extras, beeps and power management in the radio core. Code: `core/radio/scan.c` (the scan
 engine, pure), `core/radio/beep.c` (beep patterns and synthesis), `core/radio/vibe.c` (vibration patterns),
 `core/radio/battery.c` (battery levels, the backlight helper), all glued into `core/radio/radio_sm.c`; board hooks in
-`hal/hal_radio.h` (`tx_tone`, `tx_dtmf`, `rx_sleep`, `mic_gain`, `ref_trim`) and `hal/hal_power.h` (`mic_level`, `vibrate`). Build switches: `docs/build-config.md`. Debug link: the `features` view section
+`hal/hal_radio.h` (`tx_tone`, `tx_dtmf`, `rx_sleep`, `mic_gain`, `ref_trim`, `air_tx_shift`) and `hal/hal_power.h` (`mic_level`, `vibrate`). Build switches: `docs/build-config.md`. Debug link: the `features` view section
 and RADIO ops 20-24 (`docs/spec/debuglink.md` 3.7, 3.8). Host tests: `tests/host/radioFeaturesTest.c`; HIL tests:
 `tests/hil/test_radio_features.py`.
 
@@ -1041,6 +1041,25 @@ keeps the trim it started with on receive. The RF chips' bus stays the radio tas
 The value is a correction to enter by hand: measure the carrier against a reference (a frequency counter, a service
 monitor, or a hotspot's MMDVMCal BER test) and enter the error with its sign reversed. A radio 2 kHz high at 448.7 MHz
 is 4.5 ppm high and takes -4.5 ppm. [feature-matrix.md](../feature-matrix.md) lists which radios have the hook.
+
+### 6.1.1 Air TX shift
+
+Settings > Advanced > Air TX shift: the carrier shift of a soft-modem transmission (P25, NXDN, YSF, M17: an air
+session keyed in FM), in Hz, -2000 to +3000 (`core/radio/air_shift.c`, `CONFIG_AIR_TX_SHIFT`). It is for a board whose
+modulation input pulls an air carrier off frequency: the board moves the synthesizer by the shift so the carrier lands
+on the channel. FM and DMR transmissions and every reception keep their frequency.
+
+| Item | Behavior |
+|---|---|
+| Default | The board's own value, `hal_radio_t.air_tx_shift_hz`. A radio that was never set, or a record from before the setting, reads it |
+| Steps | Up and Down step 100 Hz from the current value (610, 710, 810; 610, 510 ... -90), clamped at the ends; digits type a positive value in Hz |
+| Shown | Signed with its unit: `+610 Hz`, `-90 Hz`, `0 Hz` |
+| Stored | `settings_t.air_shift_adj_hz`, the difference from the board's value ([settings-store.md](settings-store.md) 3), so a board whose own value changes keeps the user's correction on top of it |
+| Applied | At start-up and on each change, `radio_set_air_shift()` clamps and calls `hal_radio_t.air_tx_shift`. The board stores it and uses it from the next air key-up (`air_shift_tune_hz`) |
+| Without the hook, or built with `CONFIG_AIR_TX_SHIFT=n` | The row is hidden; nothing changes |
+
+The value is found on the bench: measure an air carrier against an FM carrier on the same channel (an SDR, a service
+monitor) and move the shift by the difference, up when the air carrier is low.
 
 ### 6.2 Receive past the band table (CONFIG_RX_EXT)
 
