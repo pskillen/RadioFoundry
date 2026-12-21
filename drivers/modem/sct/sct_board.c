@@ -251,7 +251,7 @@ int sct_board_chip_reg_bytes(uint8_t chip, uint8_t pg, uint8_t reg, const uint8_
 	return sct_board_field_io(pg, reg, data, n, n == 0, out, cap);
 }
 
-#if CONFIG_IMBE
+#if CONFIG_IMBE || CONFIG_M17_VOICE
 static TaskHandle_t vocoder;
 
 void sct_board_vocoder_task(void *arg)
