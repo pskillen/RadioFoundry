@@ -166,10 +166,7 @@ if [ -n "$REG_PY" ]; then
 	# build only one board per platform
 	cfg_bad=
 	for b in $(reg list); do
-		# M17's family stays out of the maximal set on a board that doesn't turn M17 on: only the AT-D890UV carries it here
-	# (its engine needs hal_cycles and the board's voice path), so the others' maximal images don't build it
-	case "$features" in *M17=y*) ;; *) unsupported="$unsupported M17 M17_PACKET M17_VOICE M17_CONTACTS M17_STATIC_CODEC " ;; esac
-	required=" $(make -s BOARD="$b" print-required 2>/dev/null) "
+		required=" $(make -s BOARD="$b" print-required 2>/dev/null) "
 		for f in DMR FM; do
 			case "$required" in *" $f "*) continue ;; esac
 			make -s BOARD="$b" CONFIG_$f=n print-config > /dev/null 2> "$OUT/config-$b-$f.log" || cfg_bad="$cfg_bad $b:$f=n"
@@ -605,6 +602,9 @@ for bm in boards/*/board.mk boards/*/; do
 	all_on=""
 	unsupported=" $(make -s BOARD="$b" print-unsupported 2>/dev/null) $(make -s BOARD="$b" print-not-written 2>/dev/null)"
 	unsupported="$unsupported $(make -s BOARD="$b" print-maximal-skip 2>/dev/null) $MAXIMAL_SKIP "
+	# M17's family stays out of the maximal set on a board that doesn't turn M17 on: only one board carries it, and the
+	# others lack the voice path and the cycle counter its engine needs
+	case "$features" in *M17=y*) ;; *) unsupported="$unsupported M17 M17_PACKET M17_VOICE M17_CONTACTS M17_STATIC_CODEC " ;; esac
 	required=" $(make -s BOARD="$b" print-required 2>/dev/null) "
 	for kv in $features; do
 		f=${kv%%=*}

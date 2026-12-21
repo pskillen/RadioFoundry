@@ -51,7 +51,7 @@ typedef struct {
 _Static_assert(sizeof(m17_block_t) <= 4096, "M17 engine block does not fit a lend block");
 
 #if CONFIG_M17_VOICE && RFOUNDRY_NO_PCM
-// A board with no PCM path of its own (the AT-D890UV: the SCT3288 baseband sends the microphone's 8 kHz blocks and plays
+// A board with no PCM path of its own (a baseband that sends the microphone's 8 kHz blocks and plays
 // the MCU's on the speaker) takes M17 voice over the modem's PCM stream, as P25's full-rate voice does
 // (radio_imbe.c): the block it runs in is the session's, set at begin. DMR is stopped while either runs. The audio
 // task and the radio task never use the shim at once: the stream starts and stops in the radio task's calls
