@@ -4768,14 +4768,14 @@ msgid "RX past bands"
 msgstr "RX fuera de banda"
 
 #: core/ui/ui_menus.c
-msgctxt "SET_ROW_FREQ_TRIM"
-msgid "Freq trim"
-msgstr "Ajuste frec"
-
-#: core/ui/ui_menus.c
 msgctxt "SET_ROW_AIR_TX_SHIFT"
 msgid "Air TX shift"
 msgstr "Despl. TX aire"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_ROW_FREQ_TRIM"
+msgid "Freq trim"
+msgstr "Ajuste frec"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_ROW_SOUND"
