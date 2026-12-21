@@ -898,6 +898,18 @@ static const flow_t flows[] = {
 	{ "S freq trim: past 10.0 ppm is refused", "trim ok 7 up ok up ok 1 0", "1", "toast=Up_to_10.0", 1, false },
 	{ "S freq trim: OK leaves", "trim ok 7 up ok up ok", "ok", "screen=group shows=Freq_trim", 1, false },
 	{ "S no freq trim without the hook", "", "ok 7 up ok", "hides=Freq_trim", 4, false },
+#if CONFIG_AIR_TX_SHIFT
+	// Settings > Advanced > Soft modem offset (radio-features.md 6.1.1): the last row here (no Freq trim), signed, the
+	// board's 610 Hz by default, 10 Hz a press, digits typed, 0 a shift of nothing
+	{ "S soft modem offset shows the board's value", "airshift", "ok 7 up ok up",
+	  "shows=Soft_modem_offset focusvalue=+610_Hz", 5, false },
+	{ "S soft modem offset: Up steps 10 Hz", "airshift ok 7 up ok up", "ok up ok", "focusvalue=+620_Hz", 3, false },
+	{ "S soft modem offset: digits type it", "airshift ok 7 up ok up", "ok 1 1 3 0 ok", "focusvalue=+1130_Hz", 6, false },
+	{ "S soft modem offset: 0 and below", "airshift ok 7 up ok up ok 0 ok", "ok down ok", "focusvalue=-10_Hz", 3, false },
+	{ "S soft modem offset: off the 10 Hz steps is refused", "airshift ok 7 up ok up", "ok 5 2 5 ok",
+	  "toast=Not_changed focusvalue=+610_Hz", 5, false },
+	{ "S no soft modem offset without the hook", "", "ok 7 up ok", "hides=Soft_modem_offset", 4, false },
+#endif
 #if CONFIG_BACKLIGHT_TEST
 	// Settings > Advanced > Backlight tests, under Diagnostics. The sim's display has the raw hooks (4096 counts, three
 	// rates, 7324 Hz standard), so the raw duty page comes first
