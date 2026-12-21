@@ -28,6 +28,10 @@ MCU_DEFS   += $(if $(filter y,$(CONFIG_DMR)),-DSTART_TASK_STACK=738 -DRADIO_TASK
 # The UI task's deepest chain is 1736 bytes: with make stack-check's overhead and margin, 519 words; 522 leaves room
 # for FOTA's few more bytes
 MCU_DEFS   += -DUI_TASK_STACK_WORDS=522
+# M17 voice's level: dB of input gain ahead of Codec 2 on the transmit path (core/m17/m17Voice.h; 9 is the default, about
+# P25's level less 4 dB). Not yet tuned on this radio: make BOARD=d890uv M17_VOICE_CODEC_DB=12 raises it
+M17_VOICE_CODEC_DB ?= 9
+MCU_DEFS   += -DM17_VOICE_CODEC_DB=$(M17_VOICE_CODEC_DB)
 # The input task's deepest chain (the key scan sending to the Bluetooth microphone, down to a queue wait) is 696 bytes:
 # with the overhead and margin, 1036; 272 words leaves a little more
 MCU_DEFS   += -DINPUT_TASK_STACK=272
