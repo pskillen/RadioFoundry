@@ -21,10 +21,10 @@ BOARD_NO_PCM := y
 BOARD_MODEM_PCM := y
 # M17 (core/m17, docs/spec/m17.md): 4FSK 4800 Bd through the soft modem on the same MCU modulation path as P25's, and its
 # voice through Codec 2 3200 on the MCU, over the modem's microphone and speaker PCM as P25's full-rate voice is
-CONFIG_M17 ?= y
-CONFIG_M17_VOICE ?= y
+CONFIG_M17 ?= $(CONFIG_DMR)
+CONFIG_M17_VOICE ?= $(CONFIG_M17)
 # Voice transmit needs the codec workspace in static RAM (the encoder; m17Voice.c): the board has the RAM for it
-CONFIG_M17_STATIC_CODEC ?= y
+CONFIG_M17_STATIC_CODEC ?= $(CONFIG_M17_VOICE)
 # The core's storage in RadioFoundry's own NAND block ranges (d890uv.h)
 CONFIG_NAND_STORAGE ?= y
 # The Bluetooth module behind the option board, found by asking it at start (not every unit has it)
