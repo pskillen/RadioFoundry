@@ -11,3 +11,11 @@ d890uvAmPlanTest: $(HERE)d890uvAmPlanTest.c $(HERE)../am_plan.h $(ROOT)/drivers/
 
 run-boards:: d890uvAmPlanTest
 	./d890uvAmPlanTest
+
+# The speaker amplifier: off at volume 0 (spk_amp.h)
+TESTS   += d890uvSpkAmpTest
+d890uvSpkAmpTest: $(HERE)d890uvSpkAmpTest.c $(HERE)../spk_amp.h
+	$(CC) $(CFLAGS) -I$(dir $<).. -Wshadow -o $@ $(filter %.c,$^)
+
+run-boards:: d890uvSpkAmpTest
+	./d890uvSpkAmpTest

@@ -58,6 +58,7 @@
 #endif
 #if CONFIG_AM_RX
 #include "am_plan.h"
+#include "spk_amp.h"
 #endif
 #if CONFIG_DEBUGLINK
 #include "debuglink/dl_fmt.h"
@@ -582,6 +583,7 @@ static void level_write(uint8_t percent)
 
 static bool beeping;		// beep_tone(): a beep holds the speaker and the level device
 static uint8_t vol_pct;		// the receiver's level, set again after a beep
+static bool spk_amp(void);
 
 static void volume(uint8_t percent)
 {
@@ -589,6 +591,8 @@ static void volume(uint8_t percent)
 	if (!beeping) {
 		level_write(percent);
 	}
+	// The level device's lowest code still plays: level 0 mutes with the amplifier, at once
+	mcu_pin_write(PIN_SPK_AMP, spk_amp());
 }
 
 #if KT_USED
@@ -1663,9 +1667,14 @@ static void status(radio_status_t *st)
 
 static uint8_t spk_line = 0xFFu;	// chip 1 line 2 as last written (0xFF: not yet)
 
+// Off at volume 0 (spk_amp.h)
 static bool spk_amp(void)
 {
-	return ((rx_audio || (BC_HEARD && !keyed)) && !spk_muted && (bt_path == 0u || bt_local)) || beeping;
+	const spk_amp_in_t in = {
+		.rx_audio = rx_audio, .bcast_heard = BC_HEARD, .keyed = keyed, .muted = spk_muted,
+		.bt_away = bt_path != 0u && !bt_local, .vol_pct = vol_pct, .beeping = beeping,
+	};
+	return spk_amp_on(&in);
 }
 
 static void audio_route(void)
