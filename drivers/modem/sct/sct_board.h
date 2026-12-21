@@ -112,8 +112,8 @@ bool sct_board_view_line(uint8_t i, char *buf, uint8_t len);
 void sct_board_carrier(bool carrier);
 bool sct_board_synced(void);
 
-#if CONFIG_IMBE
-// The P25 voice codec on the PCM stream (sct_dmr_pcm_run): a block's encode is too long for the modem task's poll, so
+#if CONFIG_IMBE || CONFIG_M17_VOICE
+// The P25 or M17 voice codec on the PCM stream (sct_dmr_pcm_run): a block's encode is too long for the modem task's poll, so
 // a task of its own just below it, which the board creates. The port's .pcm_wake and .pcm_wait
 void sct_board_vocoder_task(void *arg);
 void sct_board_pcm_wake(void *ctx);
