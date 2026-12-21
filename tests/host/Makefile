@@ -196,6 +196,13 @@ M17MSG  := $(M17DECODE) $(CORE)/radio/radio_m17_msg.c
 M17MSG_HEADERS := $(CORE)/radio/radio_m17_msg.h $(CORE)/radio/radio_m17_msg_decode.h
 M17MSG_FLAGS := -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -I$(ROOT)/hal -Wshadow
 
+# M17 through the air tap's transmitter on the AT-D890UV's baseband numbers: it fits (AIR_FIT_TX), the outer symbols and the pulse
+TESTS   += m17TapTxTest
+m17TapTxTest: m17TapTxTest.c $(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_framer.c $(CORE)/m17/m17_air.c \
+              $(M17ENG) $(wildcard $(CORE)/m17/*.h) $(CORE)/air/air_softmodem.h $(CORE)/dsp/fxp.h $(ROOT)/hal/hal_baseband.h
+	$(CC) $(CFLAGS) -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -I$(ROOT)/hal -Wshadow -o $@ m17TapTxTest.c $(CORE)/air/air_softmodem_tx.c \
+		$(CORE)/air/air_softmodem.c $(M17ENG) -lm
+
 # The radio module's lend, without the state machine: a fake vocoder block and a fake P25 block
 TESTS   += m17RadioTest
 m17RadioTest: m17RadioTest.c $(M17ENG) $(CORE)/radio/radio_m17.c $(CORE)/radio/radio_lend.c $(CORE)/air/air_session.c \
@@ -474,6 +481,7 @@ run: $(TESTS)
 	./p25EngineTest
 	./nxdnTest > nxdnTest.out || { cat nxdnTest.out; exit 1; }; tail -1 nxdnTest.out
 	./m17FrameTest
+	./m17TapTxTest
 	./m17BertTest
 	./m17EngineTest
 	./m17PacketRxTest
