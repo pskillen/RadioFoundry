@@ -51,7 +51,9 @@
 // without this an over decodes 13 dB under DMR's for the same mic. 9, about DMR's level - 4 dB: 15 (2026-12-02, as loud
 // as M17 goes unclipped) decoded about 6 dB over DMR, NXDN and P25 on the same input on both radios, and sounded far
 // too hot by ear (bench and owner, 2026-12-07)
+#ifndef M17_VOICE_CODEC_DB	// a board's build sets it: make M17_VOICE_CODEC_DB=<dB>
 #define M17_VOICE_CODEC_DB	9
+#endif
 
 struct m17_rx;
 
