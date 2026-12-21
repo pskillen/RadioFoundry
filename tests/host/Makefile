@@ -146,6 +146,24 @@ TESTS   += p25EngineTest
 p25EngineTest: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h $(CORE)/air/air_session.c $(CORE)/air/air_session.h $(CORE)/air/air_framer.c $(P25) $(FEC)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(P25) $(FEC)
 
+# dPMR frames, their FEC and calls through the framer (core/dpmr); the engine on two made-up providers and through
+# the soft modem, without and with the receive filter the boards that have it build (AIR_SOFTMODEM_NXDN_RX)
+DPMR    := $(CORE)/dpmr/dpmr_frame.c $(CORE)/dpmr/dpmr_rx.c $(CORE)/dpmr/dpmr_call.c
+DPMRENG := $(CORE)/dpmr/dpmr_engine.c $(CORE)/air/air_voice.c $(DPMR) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c
+TESTS   += dpmrTest dpmrEngineTest dpmrEngineTestNxdnRx
+dpmrTest: dpmrTest.c $(DPMR) $(wildcard $(CORE)/dpmr/*.h) $(CORE)/air/air_framer.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dpmrTest.c $(DPMR) $(CORE)/air/air_framer.c
+dpmrEngineTest: dpmrEngineTest.c $(DPMRENG) $(wildcard $(CORE)/dpmr/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dpmrEngineTest.c $(DPMRENG) -lm
+dpmrEngineTestNxdnRx: dpmrEngineTest.c $(DPMRENG) $(wildcard $(CORE)/dpmr/*.h)
+	$(CC) $(CFLAGS) -DAIR_SOFTMODEM_NXDN_RX=1 -I$(ROOT)/hal -Wshadow -o $@ dpmrEngineTest.c $(DPMRENG) -lm
+run: run-dpmr
+run-dpmr: dpmrTest dpmrEngineTest dpmrEngineTestNxdnRx
+	./dpmrTest
+	./dpmrEngineTest > dpmrEngineTest.out || { cat dpmrEngineTest.out; exit 1; }; tail -1 dpmrEngineTest.out
+	./dpmrEngineTestNxdnRx > dpmrEngineTestNxdnRx.out || { cat dpmrEngineTestNxdnRx.out; exit 1; }; tail -1 dpmrEngineTestNxdnRx.out
+.PHONY: run-dpmr
+
 # NXDN frames, their FEC and calls through the framer (core/nxdn); the engine on two made-up providers
 NXDN    := $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c
 TESTS   += nxdnTest nxdnEngineTest
