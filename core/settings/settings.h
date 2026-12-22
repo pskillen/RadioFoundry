@@ -266,7 +266,9 @@ typedef struct {
 	// Settings > Advanced > Soft modem offset (radio/air_shift.h; appended): the difference from the board's own air
 	// carrier shift (hal_radio_t.air_tx_shift_hz), so an older record, 0, reads the board's value
 	int16_t air_shift_adj_hz;
-	uint8_t reserved12[2];
+	uint8_t bt_flags2;		// Bluetooth: which speaker and microphone (core/bt/bt.h BT_FLAG2_*; was reserved12[0]:
+					// an older record reads the headset's)
+	uint8_t reserved12;
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

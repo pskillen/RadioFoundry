@@ -20,7 +20,7 @@
 enum {
 	R_ON, R_PAIR, R_PAIR_PTT, R_PAIRED, R_DISCONNECT, R_FORGET_ALL, R_NAME, R_PIN, R_PTT_MODE,
 #if CONFIG_BT_AUDIO
-	R_MIC, R_SPK, R_LOCAL,
+	R_SPEAKER, R_MICROPHONE, R_MIC, R_SPK,
 #endif
 #if CONFIG_BT_HOSTLINK
 	R_HOST,
@@ -136,6 +136,21 @@ static void on_off(sbuf_t *b, bool on)
 	sb_str(b, on ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 }
 
+#if CONFIG_BT_AUDIO
+// Which speaker and which microphone are used with a headset linked
+static const char *speaker_name(int32_t v)
+{
+	return v == BT_SPEAKER_RADIO ? TR(BT_VALUE_RADIO, "Radio") : v == BT_SPEAKER_BOTH ? TR(BT_VALUE_BOTH, "Both") :
+	       TR(BT_KIND_HEADSET, "Headset");
+}
+
+static const char *microphone_name(int32_t v)
+{
+	return v == BT_MICROPHONE_BY_PTT ? TR(BT_VALUE_BY_PTT, "By PTT") :
+	       speaker_name(v == BT_MICROPHONE_RADIO ? BT_SPEAKER_RADIO : BT_SPEAKER_HEADSET);
+}
+#endif
+
 static void bt_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t labels[R_COUNT] = {
@@ -151,7 +166,8 @@ static void bt_item(uint16_t i, ui_item_t *it)
 #if CONFIG_BT_AUDIO
 		[R_MIC] = TRN(BT_ROW_HEADSET_MIC, "Headset mic level"),
 		[R_SPK] = TRN(BT_ROW_HEADSET_VOLUME, "Headset volume"),
-		[R_LOCAL] = TRN(BT_ROW_RADIO_SPEAKER_TOO, "Radio speaker too"),
+		[R_SPEAKER] = TRN(BT_ROW_SPEAKER, "Speaker"),
+		[R_MICROPHONE] = TRN(BT_ROW_MICROPHONE, "Microphone"),
 #endif
 #if CONFIG_BT_HOSTLINK
 		[R_HOST] = TRN(BT_ROW_COMPUTER_LINK, "Computer link"),
@@ -180,7 +196,8 @@ static void bt_item(uint16_t i, ui_item_t *it)
 	case R_SPK:
 		sb_u32(&b, (uint32_t)ui_svc_setting_get(i == R_MIC ? UI_SET_BT_MIC_GAIN : UI_SET_BT_SPK_GAIN) + 1u, 1);
 		break;
-	case R_LOCAL: on_off(&b, ui_svc_setting_get(UI_SET_BT_LOCAL_SPK) != 0); break;
+	case R_SPEAKER: sb_str(&b, speaker_name(ui_svc_setting_get(UI_SET_BT_SPEAKER))); break;
+	case R_MICROPHONE: sb_str(&b, microphone_name(ui_svc_setting_get(UI_SET_BT_MICROPHONE))); break;
 #endif
 #if CONFIG_BT_HOSTLINK
 	case R_HOST: on_off(&b, ui_svc_setting_get(UI_SET_BT_HOST_LINK) != 0); break;
@@ -284,7 +301,12 @@ static void bt_select(uint16_t i, bool hold)
 		set(id, (ui_svc_setting_get(id) + 1) % HAL_BT_GAIN_LEVELS);	// 1 to 5, then 1 again
 		break;
 	}
-	case R_LOCAL: set(UI_SET_BT_LOCAL_SPK, !ui_svc_setting_get(UI_SET_BT_LOCAL_SPK)); break;
+	case R_SPEAKER:
+		set(UI_SET_BT_SPEAKER, (ui_svc_setting_get(UI_SET_BT_SPEAKER) + 1) % BT_SPEAKER_COUNT);
+		break;
+	case R_MICROPHONE:
+		set(UI_SET_BT_MICROPHONE, (ui_svc_setting_get(UI_SET_BT_MICROPHONE) + 1) % BT_MICROPHONE_COUNT);
+		break;
 #endif
 #if CONFIG_BT_HOSTLINK
 	case R_HOST: set(UI_SET_BT_HOST_LINK, !ui_svc_setting_get(UI_SET_BT_HOST_LINK)); break;

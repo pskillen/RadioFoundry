@@ -148,7 +148,8 @@ and by APRS. None of them needs the others: a radio without APRS still reports i
 | Pairing PIN | The 4- or 6-digit code a phone or computer asks for |
 | PTT button press | **Hold** transmits while the button is held; **Toggles** starts and stops with a press each |
 | Headset mic level, Headset volume | 5 steps each, on radios with Bluetooth audio |
-| Radio speaker too | The radio's speaker plays as well while a headset is connected |
+| Speaker | Where received audio plays while a headset is connected: Headset, Radio, or Both. On radios with Bluetooth audio |
+| Microphone | Which microphone transmits while a headset is connected: Headset, Radio, or By PTT (a Bluetooth PTT uses the headset's, the radio's own PTT uses the radio's) |
 | Computer link | A paired phone or computer gets the same link as the USB cable. Off after every restart, on firmware built with the option |
 
 Rows for something the radio's Bluetooth module can't do are dimmed and show **Not on this radio**.

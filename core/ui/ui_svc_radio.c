@@ -652,7 +652,8 @@ void ui_svc_apply(uint8_t id, int32_t value)
 #endif
 	case UI_SET_BLUETOOTH:		// the Bluetooth settings, now (not radio core settings)
 	case UI_SET_BT_PTT_TOGGLE:
-	case UI_SET_BT_LOCAL_SPK:
+	case UI_SET_BT_SPEAKER:
+	case UI_SET_BT_MICROPHONE:
 	case UI_SET_BT_MIC_GAIN:
 	case UI_SET_BT_SPK_GAIN:
 	case UI_SET_BT_HOST_LINK:

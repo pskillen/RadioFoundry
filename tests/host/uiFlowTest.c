@@ -1503,6 +1503,10 @@ static const flow_t flows[] = {
 	// Bluetooth (Settings > Connections, the row above Data services): the page, a search, the paired list, a device
 	{ "S Bluetooth opens", "bt:on", "ok 7 6 up up ok", "screen=bluetooth shows=Pair_a_device shows=Paired_devices", 6,
 	  false },
+	{ "S Bluetooth speaker choice", "bt:on ok 7 6 up up ok up up up up", "ok",
+	  "screen=bluetooth focus=Speaker focusvalue=Radio", 1, false },
+	{ "S Bluetooth microphone choice", "bt:on ok 7 6 up up ok up up up", "ok ok",
+	  "screen=bluetooth focus=Microphone focusvalue=By_PTT", 2, false },
 	{ "S Bluetooth search lists devices", "bt:on ok 7 6 up up ok", "down ok", "screen=bluetooth-found shows=Car_kit", 2,
 	  false },
 	{ "S Bluetooth paired list", "bt:on ok 7 6 up up ok", "down down down ok",

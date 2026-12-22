@@ -552,7 +552,31 @@ static void test_apply(void)
 						   BT_FLAG_SPK_SHIFT, 4) | BT_FLAG_LOCAL_SPK);
 	set.bt_off = 1;
 	bt_apply();
+	CHECK(!cfg.radio_speaker && !cfg.radio_mic);
 	CHECK(!cfg.on && cfg.ptt_toggle && cfg.local_speaker && cfg.mic_gain == 0 && cfg.spk_gain == 4);
+	// Which speaker: each choice reads back and leaves the other flags; the microphone is its own choice
+	for (uint8_t s = 0; s < BT_SPEAKER_COUNT; s++) {
+		uint8_t f = 0xFF, f2 = 0xFF;
+		bt_speaker_set(&f, &f2, s);
+		CHECK(bt_speaker_of(f, f2) == s);
+		CHECK((f | BT_FLAG_LOCAL_SPK) == 0xFF && (f2 | BT_FLAG2_RADIO_SPK) == 0xFF);
+		set.bt_flags = f;
+		set.bt_flags2 = (uint8_t)(f2 & ~BT_FLAG2_RADIO_MIC);
+		bt_apply();
+		CHECK(cfg.radio_speaker == (s == BT_SPEAKER_RADIO) && cfg.local_speaker == (s == BT_SPEAKER_BOTH));
+		CHECK(!cfg.radio_mic);
+	}
+	set.bt_flags2 = BT_FLAG2_RADIO_MIC;
+	bt_apply();
+	CHECK(cfg.radio_mic && !cfg.radio_speaker);
+	for (uint8_t m = 0; m < BT_MICROPHONE_COUNT; m++) {
+		uint8_t f2 = bt_microphone_set(0xFF, m);
+		CHECK(bt_microphone_of(f2) == m && (f2 | BT_FLAG2_RADIO_MIC | BT_FLAG2_MIC_BY_PTT) == 0xFF);
+		set.bt_flags2 = f2;
+		bt_apply();
+		CHECK(cfg.radio_mic == (m == BT_MICROPHONE_RADIO) && cfg.mic_by_ptt == (m == BT_MICROPHONE_BY_PTT));
+	}
+	set.bt_flags2 = 0;
 	for (uint8_t l = 0; l < HAL_BT_GAIN_LEVELS; l++) {
 		CHECK(bt_flag_level(bt_flag_set_level(0xFF, BT_FLAG_SPK_SHIFT, l), BT_FLAG_SPK_SHIFT) == l);
 	}

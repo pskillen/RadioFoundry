@@ -931,7 +931,7 @@ btAtTest: btAtTest.c $(wildcard $(ROOT)/drivers/bluetooth/*.h $(ROOT)/drivers/bl
 
 # The device layer over each command set (drivers/bluetooth/bt_dev.c), with the host stream and the BT01
 BTDEV := $(ROOT)/drivers/bluetooth/bt_dev.c $(ROOT)/drivers/bluetooth/bt_spkmic_bt01.c
-BTDEV_FLAGS := -I$(ROOT)/hal -Wshadow -DCONFIG_BT=1 -DCONFIG_HOSTLINK=1 -DCONFIG_BT_HOSTLINK=1
+BTDEV_FLAGS := -I$(ROOT)/hal -Wshadow -DCONFIG_BT=1 -DCONFIG_BT_AUDIO=1 -DCONFIG_HOSTLINK=1 -DCONFIG_BT_HOSTLINK=1
 btDevTest: btDevTest.c $(BTDEV) $(ROOT)/drivers/bluetooth/cmd_at/bt_cmd_at.c $(wildcard $(ROOT)/drivers/bluetooth/*.h $(ROOT)/drivers/bluetooth/cmd_at/*.h) $(ROOT)/hal/hal_bt.h
 	$(CC) $(CFLAGS) $(BTDEV_FLAGS) -o $@ btDevTest.c $(BTDEV) $(ROOT)/drivers/bluetooth/cmd_at/bt_cmd_at.c
 
@@ -2564,7 +2564,7 @@ BTSVC := $(CORE)/bt/bt.c $(CORE)/bt/bt_kind.c $(CPEDIT)
 btServiceTest: btServiceTest.c $(BTSVC) $(wildcard $(CORE)/bt/*.h) $(ROOT)/hal/hal_bt.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_BT=1 -o $@ btServiceTest.c $(BTSVC)
 btServiceTestHostLink: btServiceTest.c $(BTSVC) $(wildcard $(CORE)/bt/*.h) $(ROOT)/hal/hal_bt.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_BT=1 -DCONFIG_HOSTLINK=1 -DCONFIG_BT_HOSTLINK=1 -o $@ btServiceTest.c $(BTSVC)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_BT=1 -DCONFIG_BT_AUDIO=1 -DCONFIG_HOSTLINK=1 -DCONFIG_BT_HOSTLINK=1 -o $@ btServiceTest.c $(BTSVC)
 
 run: run-cpkv
 run-cpkv: codeplugKvTest btServiceTest btServiceTestHostLink

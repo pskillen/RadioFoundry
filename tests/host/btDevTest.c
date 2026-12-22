@@ -55,7 +55,21 @@ static int task_depth;
 void bt_dev_task_lock(void) { task_depth++; }
 void bt_dev_task_unlock(void) { task_depth--; }
 
+// The radio's side of the audio path: what the board is told, and what the radio does
+static uint8_t radio_audio = BT_RADIO_IDLE, route_path;
+static bool route_local;
+static unsigned routes;
+static uint8_t fake_radio_audio(void) { return radio_audio; }
+static void fake_route(uint8_t path, bool local)
+{
+	route_path = path;
+	route_local = local;
+	routes++;
+}
+
 const bt_port_t bt_port = {
+	.radio_audio = fake_radio_audio,
+	.route = fake_route,
 	.cmdset = &bt_cmdset_at,
 	.send = fake_send,
 	.supply = fake_supply,
@@ -288,8 +302,92 @@ static void test_at_raw_then_data(void)
 	CHECK(d.refused == 0u);
 }
 
+// Which speaker and microphone a linked headset's audio uses: each choice of the settings, receiving and transmitting.
+// The headset's button and the radio's PTT key alike (radio_audio doesn't say which)
+static void test_audio_choice(void)
+{
+	static const struct {
+		bool local, radio_spk, radio_mic;
+		uint8_t rx, tx;		// BT_ROUTE_*
+	} c[] = {
+		{ false, false, false, BT_ROUTE_RX, BT_ROUTE_TX },
+		{ true, false, false, BT_ROUTE_RX, BT_ROUTE_TX },	// both speakers
+		{ false, false, true, BT_ROUTE_RX, BT_ROUTE_NONE },	// headset speaker, radio microphone
+		{ false, true, false, BT_ROUTE_NONE, BT_ROUTE_TX },	// radio speaker, headset microphone
+		{ false, true, true, BT_ROUTE_NONE, BT_ROUTE_NONE },
+	};
+	at_on();
+	feed("+SCAN:0123456789AB,240404,-065,\"Headset X\"\r\n");	// its class says headset
+	feed("+CONN=0123456789AB,HF\r\n");
+	static const uint8_t addr[6] = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB };
+	hal_bt_config_t cfg;
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.on = true;
+	for (unsigned i = 0; i < sizeof(c) / sizeof(c[0]); i++) {
+		cfg.local_speaker = c[i].local;
+		cfg.radio_speaker = c[i].radio_spk;
+		cfg.radio_mic = c[i].radio_mic;
+		bt_dev_hal.config(&cfg);
+		// Nothing for a device the user didn't allow
+		CHECK(bt_dev_hal.allow(addr, 0));
+		radio_audio = BT_RADIO_RX;
+		run(50);
+		CHECK(route_path == BT_ROUTE_NONE);
+		CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO));
+		run(50);
+		CHECK(route_path == c[i].rx && (c[i].rx == BT_ROUTE_NONE || route_local == c[i].local));
+		radio_audio = BT_RADIO_TX;
+		run(50);
+		CHECK(route_path == c[i].tx);
+		radio_audio = BT_RADIO_IDLE;
+		run(50);
+		CHECK(route_path == BT_ROUTE_NONE);
+	}
+	// By PTT: the PTT that starts the transmission decides for all of it
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.on = true;
+	cfg.mic_by_ptt = true;
+	bt_dev_hal.config(&cfg);
+	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO | HAL_BT_USE_PTT));
+	radio_audio = BT_RADIO_TX;		// the radio's PTT
+	run(50);
+	CHECK(route_path == BT_ROUTE_NONE);
+	feed("+HFREQ:1\r\n");			// the headset's button pressed meanwhile changes nothing
+	run(50);
+	CHECK(route_path == BT_ROUTE_NONE);
+	radio_audio = BT_RADIO_IDLE;		// the button still held keys the next one
+	run(50);
+	radio_audio = BT_RADIO_TX;
+	run(50);
+	CHECK(route_path == BT_ROUTE_TX);
+	feed("+HFREQ:0\r\n");
+	run(50);
+	CHECK(route_path == BT_ROUTE_TX);
+	radio_audio = BT_RADIO_IDLE;
+	run(50);
+	// A choice changed while a call plays takes effect at once, once
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.on = true;
+	bt_dev_hal.config(&cfg);
+	radio_audio = BT_RADIO_RX;
+	run(50);
+	CHECK(route_path == BT_ROUTE_RX && !route_local);
+	unsigned n = routes;
+	cfg.local_speaker = true;
+	bt_dev_hal.config(&cfg);
+	run(50);
+	CHECK(route_path == BT_ROUTE_RX && route_local && routes == n + 1u);
+	cfg.radio_speaker = true;
+	cfg.local_speaker = false;
+	bt_dev_hal.config(&cfg);
+	run(50);
+	CHECK(route_path == BT_ROUTE_NONE);
+	radio_audio = BT_RADIO_IDLE;
+}
+
 int main(void)
 {
+	test_audio_choice();
 	test_at_hello();
 	test_at_mic_answer();
 	test_at_stream();
