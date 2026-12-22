@@ -18,7 +18,7 @@ CONFIG_HOTSPOT_SPLIT ?= n
 # copy. It follows NXDN, which it builds on. About 9 KB: with it the default image fills the app region to within
 # 1 KB, so the next feature here needs room made first, and the bench builds (board.toml) leave it out
 CONFIG_DPMR ?= $(CONFIG_NXDN)
-MAXIMAL_VARS := LTO=1
+MAXIMAL_VARS := LTO=1 CONFIG_DPMR=n
 # Left out of tools/ci.sh's maximal configuration: PPP stands in for the USB network adapter on UART-only radios
 # (docs/spec/ppp.md), and this one has the adapter; the APRS iGate is off by default (above); French, off by default, so
 # that the maximal build keeps satellite tracking and still fits the app region, and Italian, off by default too, for
