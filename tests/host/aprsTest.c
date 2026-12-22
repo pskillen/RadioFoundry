@@ -1012,6 +1012,15 @@ static void test_nmea_sky(void)
 	CHECK(k.n == 3 && s && s->snr == 40, "L5 round ignored: %u sats", k.n);
 	sky_feed(&k, "GPGSV,1,1,02,02,62,048,43,12,18,210,30,1");
 	CHECK(k.n == 2 && sky_find(&k, SKY_GPS, 5) == NULL, "next L1 round %u", k.n);
+
+	// A signal ID always 0 (Unicore), GB for BeiDou and the system ID after a GP talker's GSA
+	nmea_sky_init(&k);
+	sky_feed(&k, "GPGSA,A,3,03,06,,,,,,,,,,,1.34,0.85,1.04,1");
+	sky_feed(&k, "GPGSV,1,1,03,02,34,277,41,03,16,043,35,06,69,333,48,0");
+	sky_feed(&k, "GBGSV,1,1,02,01,37,145,42,02,34,225,39,0");
+	s = sky_find(&k, SKY_GPS, 6);
+	CHECK(k.n == 5 && k.mode == 3 && s && s->snr == 48 && (k.used[SKY_GPS] >> 6 & 1), "signal ID 0: %u sats", k.n);
+	CHECK(sky_find(&k, SKY_BEIDOU, 1) != NULL, "GB is BeiDou");
 }
 
 // --- KISS ---
