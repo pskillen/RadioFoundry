@@ -38,6 +38,7 @@ Past bugs, by subsystem: [gotchas.md](gotchas.md). Contributors read [docs/dev](
 | Spec | Covers |
 |---|---|
 | [ysf.md](ysf.md) | YSF (C4FM) in RadioFoundry: DN calls, the radio core, the radio ID, rooms |
+| [dpmr.md](dpmr.md) | dPMR peer to peer voice (ETSI TS 102 490): frames, FEC, the call layer, the engine, what is unconfirmed |
 | [ysf-air.md](ysf-air.md) | YSF on the air: every data type (DN, VW, V/D mode 1, data), the standard and what was measured |
 | [ysf-app.md](ysf-app.md) | What YSF carries: the voice codecs, positions, Group Monitor, text messages, rooms |
 
@@ -94,6 +95,7 @@ Past bugs, by subsystem: [gotchas.md](gotchas.md). Contributors read [docs/dev](
 | [nxdn-codeplug.md](nxdn-codeplug.md) | NXDN conventional channels in the codeplug |
 | [ysf-codeplug.md](ysf-codeplug.md) | YSF (C4FM) channels in the codeplug |
 | [m17-codeplug.md](m17-codeplug.md) | M17 channels and the M17 callsign in the codeplug |
+| [dpmr-codeplug.md](dpmr-codeplug.md) | dPMR channels in the codeplug |
 | [settings-store.md](settings-store.md) | Settings store and safe flash writes |
 | [nand-sectors.md](nand-sectors.md) | NOR-like 4 KB sectors over NAND, for the settings store on NAND radios |
 | [nand-blocks.md](nand-blocks.md) | A large block-mapped device over NAND, for the ID database: copies in address order, 2 bytes of RAM per 128 KB |

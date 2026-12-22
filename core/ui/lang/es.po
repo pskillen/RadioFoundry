@@ -557,6 +557,11 @@ msgctxt "QUICK_WHY_FM_ONLY_YSF_CHANNEL"
 msgid "FM only: this is YSF"
 msgstr "Solo FM: es YSF"
 
+#: core/ui/ui_app.c
+msgctxt "QUICK_WHY_FM_ONLY_DPMR_CHANNEL"
+msgid "FM only: this is dPMR"
+msgstr "Solo FM: es dPMR"
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_NOT_IN_BUILD"
 msgid "Not in this build"
@@ -1658,6 +1663,11 @@ msgid "YSF call"
 msgstr "Llamada YSF"
 
 #: core/ui/ui_dual.c
+msgctxt "DUAL_VALUE_DPMR_CALL"
+msgid "dPMR call"
+msgstr "Llamada dPMR"
+
+#: core/ui/ui_dual.c
 msgctxt "DUAL_VALUE_AM_SIGNAL"
 msgid "AM signal"
 msgstr "Señal AM"
@@ -2742,6 +2752,26 @@ msgctxt "CHAN_LABEL_RATE"
 msgid "Rate"
 msgstr "Velocidad"
 
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_ADDRESSING"
+msgid "Addressing"
+msgstr "Direcciones"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_CALL_ID"
+msgid "Call ID"
+msgstr "ID llamada"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_OWN_ID"
+msgid "Own ID"
+msgstr "ID propio"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_SQUELCH"
+msgid "Squelch"
+msgstr "Squelch"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "M17_LABEL_CAN"
 msgid "CAN"
@@ -2803,11 +2833,6 @@ msgid "RX group list"
 msgstr "Lista grupos RX"
 
 #: core/ui/ui_menus.c
-msgctxt "CHAN_LABEL_OWN_ID"
-msgid "Own ID"
-msgstr "ID propio"
-
-#: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DIRECT_MODE"
 msgid "Direct mode"
 msgstr "Modo directo"
@@ -2861,6 +2886,26 @@ msgstr "Guardar como nuevo"
 msgctxt "CHAN_LABEL_TALKAROUND"
 msgid "Talkaround"
 msgstr "Directo"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_CH_CODE"
+msgid "Ch code"
+msgstr "Cód. canal"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_COMMON_ID"
+msgid "Common ID"
+msgstr "ID común"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_ADDR_24BIT"
+msgid "24-bit"
+msgstr "24 bits"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_SQL_BY_ID"
+msgid "By ID"
+msgstr "Por ID"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_YES"
@@ -2946,6 +2991,11 @@ msgstr "CAN es de 0 a 15"
 msgctxt "CHAN_TOAST_NAC_REPEATER"
 msgid "F7F is for repeaters"
 msgstr "F7F es para repetidores"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_TOAST_DPMR_NUMBER"
+msgid "dPMR numbers have 7 digits"
+msgstr "Número dPMR: 7 dígitos"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_TIMEOUT_RANGE"
@@ -6066,6 +6116,11 @@ msgstr "Otro TG: no se oye"
 msgctxt "CALL_HINT_MON_DMON"
 msgid "MON: digital monitor"
 msgstr "MON: monitor digital"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_WHY_OTHER_ID"
+msgid "Other ID: not played"
+msgstr "Otro ID: no se oye"
 
 #: core/ui/ui_screens.c
 msgctxt "CALL_WHY_NOT_DN"

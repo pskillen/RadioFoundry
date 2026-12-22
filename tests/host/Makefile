@@ -149,6 +149,24 @@ TESTS   += p25EngineTest
 p25EngineTest: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h $(CORE)/air/air_session.c $(CORE)/air/air_session.h $(CORE)/air/air_framer.c $(P25) $(FEC)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(P25) $(FEC)
 
+# dPMR frames, their FEC and calls through the framer (core/dpmr); the engine on two made-up providers and through
+# the soft modem, without and with the receive filter the boards that have it build (AIR_SOFTMODEM_NXDN_RX)
+DPMR    := $(CORE)/dpmr/dpmr_frame.c $(CORE)/dpmr/dpmr_rx.c $(CORE)/dpmr/dpmr_call.c
+DPMRENG := $(CORE)/dpmr/dpmr_engine.c $(CORE)/air/air_voice.c $(DPMR) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c
+TESTS   += dpmrTest dpmrEngineTest dpmrEngineTestNxdnRx
+dpmrTest: dpmrTest.c $(DPMR) $(wildcard $(CORE)/dpmr/*.h) $(CORE)/air/air_framer.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dpmrTest.c $(DPMR) $(CORE)/air/air_framer.c
+dpmrEngineTest: dpmrEngineTest.c $(DPMRENG) $(wildcard $(CORE)/dpmr/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dpmrEngineTest.c $(DPMRENG) -lm
+dpmrEngineTestNxdnRx: dpmrEngineTest.c $(DPMRENG) $(wildcard $(CORE)/dpmr/*.h)
+	$(CC) $(CFLAGS) -DAIR_SOFTMODEM_NXDN_RX=1 -I$(ROOT)/hal -Wshadow -o $@ dpmrEngineTest.c $(DPMRENG) -lm
+run: run-dpmr
+run-dpmr: dpmrTest dpmrEngineTest dpmrEngineTestNxdnRx
+	./dpmrTest
+	./dpmrEngineTest > dpmrEngineTest.out || { cat dpmrEngineTest.out; exit 1; }; tail -1 dpmrEngineTest.out
+	./dpmrEngineTestNxdnRx > dpmrEngineTestNxdnRx.out || { cat dpmrEngineTestNxdnRx.out; exit 1; }; tail -1 dpmrEngineTestNxdnRx.out
+.PHONY: run-dpmr
+
 # NXDN frames, their FEC and calls through the framer (core/nxdn); the engine on two made-up providers
 NXDN    := $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c
 TESTS   += nxdnTest nxdnEngineTest
@@ -647,6 +665,21 @@ radioCoreTestNxdnModemVoice: $(RCNXDN) $(wildcard $(CORE)/radio/*.h) $(wildcard 
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
 		-DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_AIR_RAW=1 -DFAKE_MODEM_VOICE=1 -o $@ $(RCNXDN) -lm
 
+# dPMR (CONFIG_DPMR, which builds with NXDN): the far end is a dPMR engine on the fake board.air; the voice goes
+# through the DMR side's vocoder path, or with FAKE_MODEM_VOICE to a modem that codes the voice itself (play and
+# record hooks), as a radio whose vocoder is inside its baseband chip
+TESTS   += radioCoreTestDpmr radioCoreTestDpmrModemVoice
+RCDPMR  := $(RCNXDN) $(CORE)/radio/radio_dpmr.c $(CORE)/dpmr/dpmr_engine.c $(CORE)/dpmr/dpmr_chan.c $(DPMR) \
+           $(CORE)/debuglink/debuglink_view_dpmr.c
+RCDPMRH := $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h $(CORE)/ui/ui_svc.h \
+           $(wildcard $(CORE)/nxdn/*.h) $(wildcard $(CORE)/dpmr/*.h) $(wildcard $(CORE)/air/*.h) $(wildcard $(CORE)/dmr/ambe/*.h)
+radioCoreTestDpmr: $(RCDPMR) $(RCDPMRH)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_DPMR=1 -DCONFIG_AIR_RAW=1 -o $@ $(RCDPMR) -lm
+radioCoreTestDpmrModemVoice: $(RCDPMR) $(RCDPMRH)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_DPMR=1 -DCONFIG_AIR_RAW=1 -DFAKE_MODEM_VOICE=1 -o $@ $(RCDPMR) -lm
+
 # P25 and NXDN together, no lending vocoder: one engine at a time, NXDN in the memory P25 keeps for itself. With the
 # detour (CONFIG_RADIO_DETOUR, docs/spec/debuglink.md 7.4), whose return covers the P25 and NXDN settings too
 RCP25NX := $(RCNXDN) $(CORE)/radio/radio_p25.c $(CORE)/p25/p25_engine.c $(P25) $(CORE)/imbe/imbeVoice.c $(CORE)/radio/radio_imbe.c $(MBE) \
@@ -925,7 +958,7 @@ run-m17-lend: m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic
 	./m17LendTestEncoder5392
 	./m17LendTestStatic
 
-run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestDpmr radioCoreTestDpmrModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest powerSwitchTest powerKeyTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs \
           radioCoreTestM17 m17MessageRadioTest m17MessageDebugTest m17MessageDebugTestNoPacket thermalTest
 	./aprsRadioTest
@@ -937,6 +970,8 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreT
 	./radioCoreTestP25NoCodec
 	./radioCoreTestNxdn
 	./radioCoreTestNxdnModemVoice
+	./radioCoreTestDpmr
+	./radioCoreTestDpmrModemVoice
 	./radioCoreTestP25Nxdn
 	./radioCoreTestAir
 	./radioCoreTestAirModemVoice
@@ -1231,7 +1266,7 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_rooms.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_dual.c $(CORE)/ui/ui_bt.c $(CORE)/bt/bt_kind.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
-           $(CORE)/support/support_info.c $(CORE)/m17/m17_contact.c sim/ui_sim.c sim/ui_png.c
+           $(CORE)/support/support_info.c $(CORE)/m17/m17_contact.c $(CORE)/dpmr/dpmr_frame.c sim/ui_sim.c sim/ui_png.c
 # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
 ABOUT_H := out/gen/rfoundry_about.h
 $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/AUTHORS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
@@ -1243,7 +1278,7 @@ TESTS   += uiFlowTest uiFlowTestNoColor uiSim
 TESTS   += uiFlowTestSatellite
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_DPMR=1 -DCONFIG_M17=1 -DCONFIG_M17_VOICE=1 \
 		-o $@ uiFlowTest.c $(UIAPP) -lz
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
@@ -1251,7 +1286,7 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
 # (CONFIG_BACKLIGHT_TEST=y, off in uiFlowTest): their screen, and the Advanced rows below it one further down; and
 # without privacy (CONFIG_DMR_PRIVACY=n): Settings > Privacy dimmed; and without air band receive
 # (CONFIG_AM_RX=n): no 8.33 kHz VFO step.
-# uiFlowTest has P25, NXDN and YSF (CONFIG_P25, CONFIG_NXDN, CONFIG_YSF) and this one not: their home screen flows run
+# uiFlowTest has P25, NXDN, YSF and dPMR (CONFIG_P25, CONFIG_NXDN, CONFIG_YSF, CONFIG_DPMR) and this one not: their home screen flows run
 # in the first
 uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_UI_COLOR=0 -DCONFIG_LANG_ES=0 -DCONFIG_BACKLIGHT_TEST=1 -DCONFIG_DMR_PRIVACY=0 \
@@ -2493,6 +2528,18 @@ run: run-m17ct
 run-m17ct: m17ContactTest
 	./m17ContactTest
 .PHONY: run-m17ct
+
+TESTS   += dpmrCodeplugTest
+DPMRCP  := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_tag.c $(CORE)/codeplug/codeplug_records.c $(CORE)/dpmr/dpmr_codeplug.c \
+           $(CORE)/dpmr/dpmr_chan.c $(CORE)/dpmr/dpmr_frame.c
+
+dpmrCodeplugTest: dpmrCodeplugTest.c $(DPMRCP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/dpmr/*.h) ../vectors/channel-modes.txt
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_AIR=1 -DCONFIG_NXDN=1 -DCONFIG_DPMR=1 -o $@ dpmrCodeplugTest.c $(DPMRCP)
+
+run: run-dpmrcp
+run-dpmrcp: dpmrCodeplugTest
+	./dpmrCodeplugTest
+.PHONY: run-dpmrcp
 
 # Zone editing (core/codeplug/zone_edit.c) on the real codeplug over a simulated flash: add, move, remove, copy,
 # rename, delete, a new channel added in one step, the limits

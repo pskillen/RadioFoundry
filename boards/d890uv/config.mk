@@ -31,6 +31,9 @@ CONFIG_NAND_STORAGE ?= y
 # The Bluetooth module behind the option board, found by asking it at start (not every unit has it)
 CONFIG_BT ?= y
 BOARD_DEFAULT_OFF += BT_HOSTLINK	# Off by default: anyone paired over Bluetooth would get the debug link. Turn on in a custom build.
+# dPMR (docs/spec/dpmr.md): received by the baseband's symbol ring, as NXDN at 4800 bit/s, the voice coded by the
+# baseband's vocoder. It follows NXDN, which it builds on
+CONFIG_DPMR ?= $(CONFIG_NXDN)
 # Every language: the image with all of them uses about a fifth of the application's flash
 CONFIG_LANG_IT ?= y
 CONFIG_LANG_FR ?= y

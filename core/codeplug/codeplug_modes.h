@@ -47,6 +47,14 @@ bool radio_ysf_fits(void);
 #define CODEPLUG_RUNS_YSF	0
 #endif
 
+// What runs dPMR: the build (CONFIG_DPMR) and a board whose air interface carries it (core/radio/radio_dpmr.c)
+#if CONFIG_DPMR
+bool radio_dpmr_fits(void);
+#define CODEPLUG_RUNS_DPMR	radio_dpmr_fits()
+#else
+#define CODEPLUG_RUNS_DPMR	0
+#endif
+
 // Channel kinds: the first byte of a channel tag
 #define CODEPLUG_KINDS(X) \
 	X(1, DMR_TRUNK, "T3", CONFIG_DMR_TRUNK)	/* DMR Tier III trunked (radio/radio_trunk.h) */ \
@@ -55,6 +63,7 @@ bool radio_ysf_fits(void);
 	X(4, NXDN, "NXDN", CODEPLUG_RUNS_NXDN)	/* NXDN conventional: the radio core runs it (core/radio/radio_nxdn.c) */ \
 	X(5, DMR_AES, "AES", CONFIG_DMR_AES) \
 	X(6, M17, "M17", CODEPLUG_RUNS_M17)	/* M17 conventional: the radio core runs it (core/radio/radio_m17.c) */ \
+	X(7, DPMR, "dPMR", CODEPLUG_RUNS_DPMR)	/* dPMR peer to peer voice (core/radio/radio_dpmr.c) */ \
 	X(103, YSF, "YSF", CODEPLUG_RUNS_YSF)	/* 0x67: YSF DN (core/radio/radio_ysf.c) */
 
 // System types: the first byte of a system record

@@ -508,6 +508,34 @@ channel: press **OK** on its Mode until it says YSF, set the DG-ID and RX DG-ID,
   of any other mode as the other one (FM, DMR, P25, NXDN or another YSF channel): the radio listens to each in turn
   and stays on the one where a call you would hear comes in.
 
+### dPMR
+
+On a radio built with dPMR ([feature matrix](../feature-matrix.md)), dPMR is the VFO's last mode, after YSF ("VFO:
+dPMR"), and a channel can be one. It is dPMR peer to peer voice (ETSI TS 102 490: 6.25 kHz, the mode of licence-free
+dPMR446 radios and of dPMR business radios in direct mode), through the radio's DMR voice codec.
+
+**dPMR is untested on air.** It has been checked against the standard on a computer only: no call with a dPMR radio
+of another make has been made yet. Expect it not to work somewhere, and please report what you find.
+
+- **Channel code**: a dPMR radio only hears transmissions with its own channel code. Left on **Auto**, the radio works
+  it out from the frequency, as dPMR radios do; Home shows it ("CC 21").
+- **Addressing: Common ID** is how dPMR446 radios work out of the box: every radio with the same Common ID (1-254)
+  talks together. 255 calls every Common ID. Home shows "CID 1".
+- **Addressing: 24-bit** gives each radio its own seven-digit number and calls a number: **Call ID** is who PTT
+  calls, **Own ID** is you. A lone 0 in Call ID calls every station ("All"); a lone 0 in Own ID uses the radio's
+  dPMR ID, which is the last seven digits of your DMR ID until the Codeplug Editor sets another. Talkgroup numbers
+  with a `*` (123456*) can be set in the Codeplug Editor only.
+- **Squelch: By ID** plays calls to your Common ID, or with 24-bit addressing calls to the Call ID, to you and to
+  every station. A call for someone else shows as "Other ID: not played". **Ch code** plays every call with the
+  channel code.
+- These are in the channel's settings (press **OK** on Mode until it says dPMR). In the VFO they can be changed only
+  from a computer for now (`rfoundry_debug.py radio dpmr`), and the change lasts until the radio is switched off.
+- During a call Home shows who calls whom ("1234567 > 7654321") or the Common ID. FM's tone and width tiles say "FM
+  only: this is dPMR".
+- A dPMR channel is 6.25 kHz wide, but the radio listens 12.5 kHz wide, its narrowest: a strong signal on the next
+  6.25 kHz channel can break in.
+- Text and status messages, data and encrypted calls are not supported: such a call is shown and stays silent.
+
 ### Rooms
 
 On a YSF channel, the radio talks to the room node it hears (a repeater or a gateway linked to a room

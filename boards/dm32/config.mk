@@ -22,6 +22,9 @@ CONFIG_FONT_BIG ?= $(CONFIG_FONT_AA)
 DM32_FB_BYTES := $(shell echo $$(( (240 - $(DISPLAY_INSET_LEFT) - $(DISPLAY_INSET_RIGHT) + 1) / 2 * \
 	(320 - $(DISPLAY_INSET_TOP) - $(DISPLAY_INSET_BOTTOM)) )))
 MCU_DEFS += -DGFX_FB_BYTES=$(DM32_FB_BYTES)u
+# dPMR (docs/spec/dpmr.md): sent by the modem as NXDN at 4800 bit/s is, received by the soft modem on the receive
+# copy. It follows NXDN, which it builds on, and runs in NXDN's memory: no RAM of its own but 12 B of settings
+CONFIG_DPMR ?= $(CONFIG_NXDN)
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
 # The platform's three TCP connections; a fourth costs about 1.4 KB of main RAM. ci's maximal configuration has
@@ -30,13 +33,12 @@ CONFIG_VOX ?= n
 BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, GD25Q128 class (docs/spec/hardware-dm32.md 10)
 # SNMP (about 6 KB) follows the IP gateway, so the maximal configuration turns it off here, for YSF's VW and
 # positions: with it the maximal image ran past the 880 KB of code space (the default image keeps SNMP)
-MAXIMAL_VARS := CONFIG_SNMP=n
+MAXIMAL_VARS := CONFIG_SNMP=n CONFIG_DPMR=n
 # What the hardware can do but this radio's driver or glue doesn't yet (docs/build-config.md, "Unsupported, not
 # written, unconfirmed"): off by default, and off in ci's maximal configuration too
 BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
 BOARD_NOT_WRITTEN += BT_HOSTLINK	# no Bluetooth serial link is given as the host link's second port
 BOARD_NOT_WRITTEN += BT_AUDIO	# no hands-free audio path is switched to a Bluetooth module
-BOARD_NOT_WRITTEN += NET_USRP	# USRP's 8 kHz PCM both ways needs more than the host link's 115200 baud
 
 # Static Codec 2 storage fits the maximal voice build with DMR Tier III and P25 trunking off (with upstream's power
 # levels in watts it was 2.7 KB over with P25 trunking on; 14 KB free without)
@@ -54,7 +56,7 @@ MCU_DEFS += -DFD6818_DMR_AF_LEVEL=$(DM32_DMR_AF_LEVEL)
 endif
 # Left out of tools/ci.sh's maximal configuration: Chinese (about 48 KB, 27 KB of it the glyphs). With every other
 # language and YSF the maximal image doesn't fit the app region; the maximal builds of the radios with room still
-# carry Chinese
-MAXIMAL_SKIP := LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS
+# carry Chinese. And dPMR (about 10 KB), on by default: the maximal image ran 3.7 KB past the 880 KB with it
+MAXIMAL_SKIP := LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS DPMR
 # the RF driver reports a synthesizer without lock (fd6818_lock_lost): the lock watch, with RX_EXT
 BOARD_SYNTH_LOCK := y
