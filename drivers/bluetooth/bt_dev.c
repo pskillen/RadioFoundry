@@ -324,8 +324,11 @@ static void audio_tick(uint32_t now, bool on, bool ptt)
 			continue;	// not paired by the user, or audio turned off for it
 		}
 		const bt_kind_t *k = &bt_kinds[bt.linked[i].kind < HAL_BT_KIND_COUNT ? bt.linked[i].kind : 0];
-		mic = mic || k->audio_in;
-		spk = spk || k->audio_out;
+		// The core allows audio only to a device it knows has some: one linked again whose kind isn't told yet (a
+		// speaker mic before its payloads, bt_kind_is) has both
+		bool known = bt.linked[i].kind != HAL_BT_KIND_OTHER;
+		mic = mic || k->audio_in || !known;
+		spk = spk || k->audio_out || !known;
 	}
 	uint8_t radio = port->radio_audio != NULL ? port->radio_audio() : BT_RADIO_IDLE;
 	if (radio != BT_RADIO_TX) {

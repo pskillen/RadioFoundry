@@ -415,6 +415,30 @@ static void test_audio_relinked(void)
 	// A speaker mic's is not taken: its data link tells it, and the core links it whole until then
 	feed("+DISC=0123456789AB\r\n+CONN=0123456789AB,HF\r\n");
 	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO, HAL_BT_KIND_MIC) && linked_kind() == HAL_BT_KIND_OTHER);
+	// ... but it gets the audio it is allowed meanwhile: a device of that class may never send a payload
+	radio_audio = BT_RADIO_RX;
+	run(50);
+	CHECK(route_path == BT_ROUTE_RX);
+	radio_audio = BT_RADIO_TX;
+	run(50);
+	CHECK(route_path == BT_ROUTE_TX);
+	radio_audio = BT_RADIO_IDLE;
+	run(50);
+}
+
+// A headset linked after a speaker mic left is not taken for the mic, with a PTT button linked all along
+static void test_mic_then_headset(void)
+{
+	static const uint8_t open[] = "+ADATA:00,016\r\n\x01" "ANY-UV COM MODE\r\n";
+	at_on();
+	feed("+CONN=0A0B0C0D0E0F,PTT\r\n");
+	feed("+CONN:3C8DB2101B00,AG\r\n");
+	feed_n(open, sizeof(open) - 1u);
+	hal_bt_peer_t p;
+	CHECK(bt_dev_hal.peers(HAL_BT_LINKED, 1, &p, 1) == 1u && p.kind == HAL_BT_KIND_MIC);
+	feed("+DISC:3C8DB2101B00\r\n");
+	feed("+CONN=0123456789AB,HF\r\n");
+	CHECK(bt_dev_hal.peers(HAL_BT_LINKED, 1, &p, 1) == 1u && p.addr[5] == 0xABu && p.kind == HAL_BT_KIND_OTHER);
 }
 
 // Bluetooth goes off, or the module restarts, while the headset plays: the radio's speaker is given back at once
@@ -446,6 +470,7 @@ int main(void)
 	test_audio_choice();
 	test_audio_relinked();
 	test_audio_given_back();
+	test_mic_then_headset();
 	test_at_hello();
 	test_at_mic_answer();
 	test_at_stream();

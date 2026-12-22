@@ -147,7 +147,7 @@ what the menu shows and what Connect and Forget act on.
 Every linked device starts with nothing: no audio, no PTT, no host link. The core (`core/bt`) tells the driver what
 each device may do (`hal_bt_t.allow`, `HAL_BT_USE_*`), and the driver ignores the rest. The device's kind goes along: a
 device the module links again by itself names only a profile, so the paired list tells the driver that it is a headset, a
-car kit or headphones. A speaker microphone's kind is still learned from its payloads.
+car kit or headphones. A speaker microphone's kind is still learned from its payloads; it gets its audio before that.
 
 | Choice | Lets the device |
 |---|---|
@@ -208,7 +208,8 @@ so a reply right after an over doesn't wait for the link. The board routes the r
 back (`bt_port_t` route). **Speaker** (Headset, Radio, Both) and
 **Microphone** (Headset, Radio, By PTT) are two separate choices: with Radio the linked headset counts as having no speaker, or
 no microphone, so the radio's own is used, whichever PTT keys. By PTT uses the
-headset's microphone when a Bluetooth PTT started the transmission and the radio's otherwise, to its end. A change takes effect at once, in a call too.
+headset's microphone when a Bluetooth PTT started the transmission and the radio's otherwise, to its end. A change takes effect at once, in a call too. With Bluetooth off, or while the
+module restarts, calls play from the radio's speaker.
 
 ## 6. Host link (`CONFIG_BT_HOSTLINK`)
 
