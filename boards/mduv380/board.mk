@@ -24,6 +24,9 @@ BOARD_HAL_MODULES := hal_i2c
 MCU_DEFS   += -DGFX_INDEXED=1 -DGFX_FB_BYTES=10240u -DGFX_MAX_ROWS=128u -DUVF_LCD_HIDDEN_ROWS=0
 # The TYT images start the HSE as a crystal (hardware-mduv380.md 2); the bypass mode stays the fallback
 MCU_DEFS   += -DUVF_HSE_XTAL_FIRST=1
+# The start task's deepest chain (a trunked channel's lists read from the codeplug, down to the crash capture) is 2240
+# bytes in the maximal M17 build, over the default 640 words with make stack-check's overhead and margin
+MCU_DEFS   += -DSTART_TASK_STACK=648
 # APRS receives FM audio from the audio tap's stream (Makefile BOARD_APRS_TAP)
 BOARD_APRS_TAP := y
 # Hardware traits (hal/hal_traits.h): the board lists a temperature sensor, the MCU's own (board_t.temp)
