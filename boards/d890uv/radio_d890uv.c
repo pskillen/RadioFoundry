@@ -684,8 +684,24 @@ _Static_assert(TONE_NONE == (int)WX4818N_TONE_NONE && TONE_CTCSS == (int)WX4818N
 	       "the core's tone types match the chip's");
 
 // Chip 0's GPIO lines, one per 0x52 write (value | line << 12 | 0x40): the receive band path sets lines 0 and 4 high and
-// 6 and 7 low at UHF, the other way round at VHF; line 3 goes high at UHF at the key-up
+// 6 and 7 low at UHF, the other way round at VHF; line 3 goes high at UHF at the key-up.
+// Chip 1's line 6 is the GPS module's supply, high = on (d890uv_gps_power)
 #define R52(line, on)	(uint16_t)(((on) ? 1u : 0u) | (line) << 12 | 0x40u)
+
+#if CONFIG_GPS
+#define GPS_LINE	6u
+static volatile bool gps_power;		// the GPS module's supply as last asked, applied once the chips are ready
+static volatile bool gps_line_ready;	// both chips are set up: chip 1's lines take writes
+
+// From the GPS task: one write is one frame, which the bus runs with the other tasks held off
+void d890uv_gps_power(bool on)
+{
+	gps_power = on;
+	if (gps_line_ready) {
+		rfbus_write(wx[1].bus, WX4818N_REG_GPIO, R52(GPS_LINE, on));
+	}
+}
+#endif
 
 static void init(void)
 {
@@ -737,6 +753,13 @@ static void init(void)
 	if (chip_ok[1]) {
 		rfbus_write(wx[1].bus, 0x52, R52(0u, false));
 	}
+#if CONFIG_GPS
+	// The GPS task may have asked for the module's supply before the chips were set up
+	if (chip_ok[1]) {
+		gps_line_ready = true;
+		d890uv_gps_power(gps_power);
+	}
+#endif
 }
 
 static void set_mode(radio_mode_t m)
