@@ -126,7 +126,7 @@ stopped, as NXDN does ([nxdn.md](nxdn.md) 6), in the memory NXDN's engine uses (
 
 Selecting it: the VFO's mode tile (FM, DMR, P25, NXDN, YSF, dPMR in turn, each where the board runs it,
 `radio_dpmr_fits`); a channel of kind 7 ([dpmr-codeplug.md](dpmr-codeplug.md)); a temporary mode change (debug link
-op 31, mode 5, `rfoundry_debug.py radio mode dpmr`), which Save to channel stores as one. Refused in the listen-only
+op 31, mode 6, `rfoundry_debug.py radio mode dpmr`), which Save to channel stores as one. Refused in the listen-only
 bands, and where the board's air interface carries no dPMR.
 
 ### 6.1 Per kind of board
