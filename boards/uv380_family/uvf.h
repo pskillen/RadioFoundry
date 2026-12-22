@@ -67,6 +67,7 @@ void uvf_speaker_pcm(bool on);
 // Extra analog readings (power_uvf.c)
 uint16_t uvf_mic_level_raw(void);
 int16_t uvf_temperature_c10(void);
+extern const hal_temp_t uvf_temp;	// board_t.temp: the die sensor
 
 // Ops each board file provides (display_uvf.c, input_uvf.c, radio_uvf.c, power_uvf.c)
 extern const hal_display_t uvf_display;
@@ -135,6 +136,7 @@ enum { UVF_HSE_NONE, UVF_HSE_BYPASS, UVF_HSE_CRYSTAL };
 uint8_t uvf_hse_mode(void);
 uint16_t uvf_adc_raw(uint8_t ch);	// 0 volume, 1 battery, 2 mic, 3 temperature
 const char *uvf_cal_source(void);	// "working", "factory", "mixed" (one band each) or "none"
+bool uvf_cal_grid_fallback(void);	// a band's list ends are unreadable: its points are the standard ones
 void uvf_cal_why(char *out, uint8_t len, uint8_t marker[8]);
 uint8_t uvf_cal_byte(uint16_t offset);
 bool uvf_diag_line(uint8_t i, char *buf, uint8_t len);

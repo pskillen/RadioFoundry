@@ -67,6 +67,7 @@ typedef struct {
 	const fd6818_regval_t *am;
 	uint16_t am_n;
 	uint16_t r40_tx;			// FM transmit 0x40: this plus the band's calibration byte (fd6818_fm_tx_cal)
+	uint16_t r40_dmr_tx;			// DMR transmit 0x40, the same way (fd6818_dmr_tx_cal); 0 = none
 	// Receive gain (0x13) and squelch calibration by frequency, rows rising, the first from 0; NULL = the tables' own
 	// word everywhere and fd6818_noise
 	const fd6818_rx_band_t *rx_band;
@@ -247,7 +248,12 @@ uint8_t fd6818_detect(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *const
 void fd6818_fm_tx_prepare(fd6818_t *dev);
 // FM transmit 0x40: the variant's r40_tx plus the band's calibration byte, after fd6818_fm_tx_prepare
 void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal);
-// 0x50 TX audio: unmuted after each switch to TX (FM and every DMR burst), muted when the transmission ends
+// DMR transmit 0x40 at key-up: the variant's r40_dmr_tx plus the band's calibration byte. Returns the word written, 0
+// when the variant has none (0x40 keeps its band word). A retune writes the band word: a burst's retune to the TX
+// frequency writes this word again after it, and the next receive tune puts the band word back
+uint16_t fd6818_dmr_tx_cal(fd6818_t *dev, uint8_t cal);
+// 0x50 TX audio: unmuted after each switch to TX in FM (and every DMR burst where the set-up wants it), muted when the
+// transmission ends
 void fd6818_tx_audio(fd6818_t *dev, bool on);
 // TX CTCSS from the FD6818 (hz_x10 = 0: sub-audio off)
 void fd6818_set_tx_ctcss(fd6818_t *dev, uint16_t hz_x10);

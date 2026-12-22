@@ -380,6 +380,18 @@
     "CONTACT_EDIT"
    ]
   },
+  "overheat": {
+   "group": "settings",
+   "needs": [
+    "THERMAL"
+   ]
+  },
+  "banner_overheat": {
+   "group": "settings",
+   "needs": [
+    "THERMAL"
+   ]
+  },
   "m17_talk_to": {
    "group": "calls",
    "needs": [

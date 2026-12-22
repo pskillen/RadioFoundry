@@ -648,8 +648,10 @@ static void bt_section(dl_text_t *t)
 }
 
 // The temperature sensors and the fan (docs/spec/temperature.md): each sensor's kind, output in mV and temperature in
-// 0.1 degree C, "-" where the board has none
-static void sensors_section(dl_text_t *t)
+// 0.1 degree C, "-" where the board has none. A CONFIG_THERMAL build adds the over-temperature monitor, which acts on
+// the MCU sensor's reading (radio-features.md 5.8): its level, the reading it last acted on (the test value while one
+// is set), warnings entered, banners shown (warnings and reminders), halts, parked, test value in force
+static void sensors_section(const radio_view_t *v, dl_text_t *t)
 {
 #if !RFOUNDRY_TEMP
 	dl_text(t, "sensor.count=0\nfan.on=-\n");	// not read in this build
@@ -676,6 +678,15 @@ static void sensors_section(dl_text_t *t)
 	} else {
 		dl_text(t, "fan.on=-\n");
 	}
+#endif
+#if CONFIG_THERMAL
+	static const char *const levels[] = { "ok", "warn", "halt" };
+	dl_text(t, "thermal=%s\nthermal.c10=%d\nthermal.warnings=%u\nthermal.popups=%u\n",
+		v->thermal < 3 ? levels[v->thermal] : "?", v->temp_c10, v->thermal_warnings, v->thermal_popups);
+	dl_text(t, "thermal.halts=%u\nthermal.off=%u\nthermal.test=%u\n", v->thermal == RADIO_THERM_HALT ? 1u : 0u,
+		v->thermal_off, v->thermal_test);
+#else
+	(void)v;
 #endif
 }
 
@@ -856,7 +867,7 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		debuglink_view_audio(t);
 		break;
 	case DL_VIEW_SENSORS:
-		sensors_section(t);
+		sensors_section(v, t);
 		break;
 	case DL_VIEW_BT:
 		bt_section(t);
@@ -924,6 +935,13 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		debuglink_m17_bench_view(t);
 #else
 		dl_text(t, "m17_cal.built=0\n");
+#endif
+		break;
+	case DL_VIEW_TASKS_CPU:
+#if CONFIG_TASK_CPU
+		debuglink_view_tasks_cpu(t);
+#else
+		dl_text(t, "tasks_cpu.built=0\n");
 #endif
 		break;
 	case DL_VIEW_M17_RX:

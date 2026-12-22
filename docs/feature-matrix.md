@@ -58,21 +58,21 @@ is `tools/bringup.py list --radio <id>`.
 | `p25_trunk` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | fail | off | pass, needs re-run | not recorded | not recorded |
 | `p25_phase2` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded | off | pass, needs re-run | not recorded | not recorded |
 | `nxdn` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | partial, needs re-run | fail | partial, needs re-run | partial, needs re-run | not recorded |
-| `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded | pass, needs re-run | pass | not recorded | not recorded |
+| `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | not recorded | not recorded |
 | `ysf` | not recorded | pass (seed) | not recorded | not recorded | not written | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded |
-| `m17` | off | off | off | off | off | off | off | off | off | not recorded | off | off |
-| `m17_packet` | off | off | off | off | off | off | off | off | off | not recorded | off | off |
-| `m17_contacts` | off | off | off | off | off | off | off | off | off | not recorded | off | off |
-| `m17_voice` | off | off | off | off | off | off | off | off | off | not recorded | off | off |
+| `m17` | off | off | off | off | not written | off | off | off | off | not recorded | off | off |
+| `m17_packet` | off | off | off | off | not written | off | off | off | off | not recorded | off | off |
+| `m17_contacts` | off | off | off | off | not written | off | off | off | off | not recorded | off | off |
+| `m17_voice` | off | off | off | off | not written | off | off | off | off | not recorded | off | off |
 | `m17_static_codec` | off | off | off | off | off | off | off | off | off | not recorded | off | off |
 | `mbe2400` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `dmr_voice` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | partial, needs re-run | fail | fail | fail | partial, needs re-run | not recorded |
-| `dmr_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | not recorded | pass | partial, needs re-run | not recorded |
-| `dmr_aes` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass | not recorded | not recorded |
-| `dmr_data_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass | not recorded | not recorded |
+| `dmr_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | not recorded | pass, needs re-run | partial, needs re-run | not recorded |
+| `dmr_aes` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded |
+| `dmr_data_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded |
 | `dmr_talker_alias` | not recorded | pass (seed) | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `dmr_gps` | not recorded | pass (seed) | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | off | not recorded |
-| `dmr_emergency` | not recorded | pass (seed) | not recorded | not recorded | not recorded | not recorded | pass | pass | pass | pass | pass | not recorded |
+| `dmr_emergency` | not recorded | pass (seed) | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `dmr_roaming` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | fail | fail | fail | pass, needs re-run | not recorded |
 | `dmr_trunk` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | fail | off | fail | not recorded | not recorded |
 | `dmr_trunk_tx` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | fail | off | fail | not recorded | not recorded |
@@ -100,11 +100,11 @@ is `tools/bringup.py list --radio <id>`.
 | `bt_audio` | not written | ✕ | ✕ | not written | ✕ | ✕ | not written | off | not written | not recorded | ✕ | not written |
 | `bt_hostlink` | not written | ✕ | ✕ | not written | ✕ | ✕ | not written | off | off | off | ✕ | not written |
 | `bt01` | off | ✕ | ✕ | off | ✕ | ✕ | off | off | not recorded | not recorded | ✕ | off |
-| `gps` | pass (seed) | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial | fail | ✕ | ✕ |
+| `gps` | pass (seed) | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | fail | ✕ | ✕ |
 | `satellite_tle` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `gps_icon` | not recorded | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | ✕ | ✕ |
-| `position` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | pass | pass, needs re-run | not recorded |
-| `dmr_data_rx` | not recorded | pass (seed) | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass | pass, needs re-run | not recorded |
+| `position` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
+| `dmr_data_rx` | not recorded | pass (seed) | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `dmr_sms` | not recorded | pass (seed) | pass (seed) | not recorded | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
 | `dmr_tms` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
 | `dmr_ars` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
@@ -125,41 +125,43 @@ is `tools/bringup.py list --radio <id>`.
 | `hostlink` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `hotspot` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | not recorded | pass, needs re-run | pass, needs re-run | not written | pass, needs re-run | off | not recorded |
 | `split_duplex` | pass (seed) | off | pass (seed) | not written | not written | off | partial, needs re-run | not written | not written | not written | not written | not recorded |
-| `debuglink` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass | fail | partial, needs re-run | pass, needs re-run |
-| `task_stacks` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass | pass | pass | pass | pass | pass |
+| `debuglink` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | fail | partial, needs re-run | pass, needs re-run |
+| `task_stacks` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run |
+| `task_cpu` | off | off | off | off | off | off | off | off | off | off | off | off |
 | `debug_mem` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | pass, needs re-run | not recorded | not recorded |
-| `cps_openfw` | not recorded | pass (seed) | not recorded | pass (seed) | pass (seed) | not recorded | pass, needs re-run | partial, needs re-run | pass, needs re-run | pass | pass, needs re-run | not recorded |
+| `cps_openfw` | not recorded | pass (seed) | not recorded | pass (seed) | pass (seed) | not recorded | pass, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `cps_fast` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `stub_entry` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
-| `crash_log` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass | pass, needs re-run | not recorded |
+| `crash_log` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `crash_screen` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | not recorded |
 | `crash_report` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | not recorded |
 | `watchdog` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | partial, needs re-run | pass | pass, needs re-run | not recorded |
+| `thermal` | not written | not recorded | not written | not written | not recorded | not recorded | not written | not written | not written | not written | not written | not written |
 | `support_info` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | fail | fail | not recorded | not recorded |
 | `fault_trace` | not recorded | ✕ | not recorded | not recorded | ✕ | ✕ | ✕ | not recorded | off | off | not recorded | not recorded |
 | `usb_network` | ✕ | pass (seed) | ✕ | ✕ | not recorded | not recorded | pass, needs re-run | ✕ | off | not recorded | ✕ | ✕ |
 | `usb_serial_request` | off | not recorded | off | off | not recorded | not recorded | not recorded | off | off | not recorded | off | off |
 | `dmr_ip_gateway` | not recorded | not recorded | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | fail | off | not recorded |
-| `dmr_tx_spacing` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | partial, needs re-run | pass | partial, needs re-run | not recorded |
-| `zone_share` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | off | partial | ✕ | not recorded |
+| `dmr_tx_spacing` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | partial, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
+| `zone_share` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | off | partial, needs re-run | ✕ | not recorded |
 | `dmr_control_station` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | pass, needs re-run | off | ✕ |
 | `net_tcp` | not recorded | not recorded | pass (seed) | pass (seed) | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `net_kiss` | not recorded | not recorded | not recorded | not recorded | off | not recorded | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `net_http` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `net_webctl` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off | not recorded | off | not recorded |
 | `net_rigctl` | not recorded | off | not recorded | not recorded | not recorded | off | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
-| `net_usrp` | off | not recorded | off | off | not recorded | not recorded | pass, needs re-run | off | not written | not recorded | off | off |
+| `net_usrp` | not written | not recorded | off | off | not recorded | not recorded | pass, needs re-run | off | not written | not recorded | off | not written |
 | `net_aprsis` | not recorded | not recorded | not recorded | not recorded | off | not recorded | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `mdns` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `tftp` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `tftp_iddb` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off | not recorded | off | not recorded |
-| `dmr_iddb` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass | pass | pass | pass | ✕ | not recorded |
+| `dmr_iddb` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
 | `iddb_compact` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | fail | fail | pass, needs re-run | not recorded |
 | `snmp` | not recorded | off | not recorded | not recorded | not recorded | off | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `net_ppp` | not recorded | off | pass (seed) | pass (seed) | off | off | off | pass, needs re-run | off | off | off | not recorded |
 | `ui_navigation` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `key_lock` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
-| `channel_knob` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass | pass | pass | pass | pass | not recorded |
+| `channel_knob` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `hand_mic` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | fail | not recorded | not recorded |
 | `ui_settings` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | partial, needs re-run | partial, needs re-run | ✕ | not recorded |
 | `diag` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
@@ -245,7 +247,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `NET_WEBCTL` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ○ | ● |
 | `NET_RIGCTL` | ● | ○ | ● | ● | ● | ○ | ● | ● | ○ | ● | ○ | ● |
 | `NET_APRSIS` | ● | ● | ● | ● | ○ | ● | ● | ● | ○ | ● | ○ | ● |
-| `NET_USRP` | ○ | ● | ○ | ○ | ● | ● | ● | ○ | … | ● | ○ | ○ |
+| `NET_USRP` | … | ● | ○ | ○ | ● | ● | ● | ○ | … | ● | ○ | … |
 | `MDNS` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ○ | ● |
 | `TFTP` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ○ | ● |
 | `TFTP_IDDB` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ○ | ● |
@@ -254,6 +256,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `SNMP` | ● | ○ | ● | ● | ● | ○ | ● | ● | ○ | ● | ○ | ● |
 | `SFR` | ● | ● | ● | ● | ✕ | ● | ● | ● | … | … | ● | ● |
 | `TASK_STACKS` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
+| `TASK_CPU` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `USB` | ✕ | ● | ✕ | ✕ | ● | ● | ● | ✕ | ● | ● | ✕ | ✕ |
 | `HOSTLINK` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `USB_NETWORK` | ✕ | ● | ✕ | ✕ | ● | ● | ● | ✕ | ○ | ● | ✕ | ✕ |
@@ -293,6 +296,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `REF_TRIM` | ● | ● | ● | ● | ● | ● | ● | ● | ● | … | ● | ● |
 | `SPEAKER_SELECT` | ✕ | ✕ | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ✕ | … | ✕ | ✕ |
 | `VIBRATE` | ? | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ? | ✕ | ✕ | ✕ | … |
+| `THERMAL` | … | ● | … | … | ● | ● | … | … | … | … | … | … |
 | `BT` | ? | ✕ | ✕ | ? | ✕ | ✕ | ? | ? | ● | ● | ✕ | ? |
 | `BT_AUDIO` | … | ✕ | ✕ | … | ✕ | ✕ | … | ? | … | ● | ✕ | … |
 | `BT_HOSTLINK` | … | ✕ | ✕ | … | ✕ | ✕ | … | ? | ○ | ○ | ✕ | … |
@@ -326,10 +330,10 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `NXDN_SCRAMBLER` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● | ● |
 | `YSF` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● | ● |
 | `AIR_RX_ADAPT` | ● | ● | ● | ● | … | ● | ● | ● | ● | ● | ● | ● |
-| `M17` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
-| `M17_PACKET` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
-| `M17_VOICE` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
-| `M17_CONTACTS` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
+| `M17` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
+| `M17_PACKET` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
+| `M17_VOICE` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
+| `M17_CONTACTS` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `M17_STATIC_CODEC` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `AIR_TX_SHIFT` | ● | ● | ● | ● | ○ | ● | ● | ● | ● | ● | ● | ● |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery | Supply | Battery | Battery | Battery |
@@ -360,7 +364,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | M17 conventional (stream, packet, BERT): air-interface framing, CAN filtering, VFO and stored channels, own callsign, temporary Talk to, incoming call details on Home, and the shared messages inbox (compose, reply). Host tests cover protocol and the simulated UI; nothing is verified on air yet on the AT-D890UV | `M17` | — | — | Needs `DMR` and a board with an air interface provider (`board.air`). Off by default; the AT-D890UV turns it on ([m17.md](spec/m17.md))  |
 | M17 packet mode: text messages received into the shared inbox and sent from it, with CSMA channel access. Host tests only | `M17_PACKET` | — | — | Needs `M17`. Off: M17 stays built without packet text messaging |
 | M17 contacts: a contact that is an M17 station (a name and a callsign) in the contact list, the Talk to picker built on them and names for callsigns on Home ([spec](spec/m17-codeplug.md), [manual](user/24-m17.md#m17-contacts)) | `M17_CONTACTS` | — | — | Needs `M17` |
-| M17 voice (Codec 2 3200) | `M17_VOICE` | — | — | Needs `M17`. On the AT-D890UV the voice runs on the SCT3288's PCM stream, as P25's does; not yet checked on air |
+| M17 voice (Codec 2 3200) | `M17_VOICE` | — | — | Needs `M17`. Receive and transmit checked on air on the DM-32UV through a hotspot and on simplex ([bring-up record](testing/dm32-bringup.md)). On the DM-1701 it needs the 144 MHz clock (`STM32_SYSCLK_MHZ=144`: the codec's decode doesn't keep up at the default 72 MHz; [hardware page](spec/hardware-dm1701.md#121-radiofoundrys-clock-profiles)); heard working through a hotspot, untested in a bring-up record. The MD-380 has no M17 On the AT-D890UV the voice runs on the SCT3288's PCM stream, as P25's does; not yet checked on air there |
 | Static Codec 2 workspace | `M17_STATIC_CODEC` | — | — | Needs `M17_VOICE`. Reserves the encoder and decoder workspace and queues in static RAM; voice transmit needs it |
 | Basic privacy, 8-bit and 16-bit keys | `DMR_PRIVACY` | 6,260 | 7,340 |  |
 | AES-256 DMR voice, PI header and late-entry signaling | `DMR_AES` | 3,484 | 4,692 | Requires `DMR_PRIVACY`. DM-1701: 480 B RAM. TX to a receiver of another make needs the modem driver's burst F field (`set_burst_f`, [dmr-voice.md](spec/dmr-voice.md) 5.1): only the HR_C7000 driver has it (DM-32UV); on the HR_C6000 and other radios our AES overs reach radios running RadioFoundry only (#864). |
@@ -386,6 +390,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | Signaling tone chains (Settings > Signaling tones) | `SIG_TONES` | 5,340 | 5,748* | Needs `BEEP` |
 | Hand mic speaker (Settings > Sound > Hand mic speaker) | `SPEAKER_SELECT` | 260 | 248 | Needs a speaker besides the one in the radio's body (`hal_radio_t.speaker_select`): of these two radios, neither has one, so the figure is the setting and its text only. Measured with GCC 12.2 and LTO, not the GCC 15 of the other rows |
 | Vibration alerts (Settings > Sound > Vibrate) | `VIBRATE` | 520* | — | Needs a vibration motor (`hal_power_t.vibrate`): none of these radios has one RadioFoundry drives. On for the DM-1801 Pro. Measured with `CONFIG_SNMP=n`; 236 B with LTO |
+| Over-temperature monitor: a warning at 65 C, a halt and switch-off at 80 C ([radio-features.md](spec/radio-features.md) 5.8) | `THERMAL` | 2,136 | 1,560 | Needs the MCU's die sensor in `board_t.temp` (`TEMP_KIND_MCU`, [temperature.md](spec/temperature.md) 4); not written for the MD-9600, the HR_C7000 radios and the AT-D578UV. Measured 2026-11-30 on the default builds |
 | Bluetooth: pairing, the paired list, and PTT and keys of a PTT button, speaker mic or headset (Settings > Connections > Bluetooth) | `BT` | — | — | Needs a Bluetooth module on a UART ([bluetooth](spec/bluetooth.md)) |
 | Bluetooth audio: received audio to a headset, its microphone on PTT | `BT_AUDIO` | — | — | Needs `BT` and an audio path the board can switch to the module |
 | Bluetooth host link: the debug link, CPS, KISS TNC and PPP over the module's serial link | `BT_HOSTLINK` | — | — | Needs `BT` and the host link. Off by default: anyone paired gets the host link |
@@ -486,6 +491,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | Debug link over the air (UDP 3335 over DMR IP) and the detour (debug link 0x27, 0x28) | `DEBUGLINK_DMRIP` | 6,836* | 6,524* | Bench only, never in a release. About 0.8 KB RAM ([debuglink.md](spec/debuglink.md) 7) |
 | FOTA updates without a signature check: any image the host sends is installed | `FOTA_UNSIGNED` | — | — | Development only, never in a release; needs `FOTA` ([fota.md](spec/fota.md)) |
 | Voice capture for receive tests: the next 32 voice frames received, read over the debug link | `VOICE_CAPTURE` | 264* | 284* | Bench only, never in a release ([debuglink](spec/debuglink.md)) |
+| Per-task CPU profiling | `TASK_CPU` | — | — | Needs `DEBUGLINK`. Bench CPU accounting in the `tasks_cpu` view section ([debuglink](spec/debuglink.md) 3.7) |
 
 ## Whole images
 

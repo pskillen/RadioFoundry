@@ -148,6 +148,9 @@
 #ifndef CONFIG_TASK_STACKS
 #define CONFIG_TASK_STACKS		CONFIG_DEBUGLINK
 #endif
+#ifndef CONFIG_TASK_CPU
+#define CONFIG_TASK_CPU			0
+#endif
 // A second SoC's own debug link server, answering through the main SoC (core/rx2/rx2_dl.c, rx2-link.md 2.3). Only a
 // second SoC's board.mk turns it on; it has no host port, so it is that SoC's debug link
 #ifndef CONFIG_RX2_DL_SERVER
@@ -296,6 +299,9 @@
 #endif
 #ifndef CONFIG_VIBRATE
 #define CONFIG_VIBRATE			1
+#endif
+#ifndef CONFIG_THERMAL
+#define CONFIG_THERMAL			1
 #endif
 #ifndef CONFIG_BT
 #define CONFIG_BT			0
@@ -580,6 +586,9 @@
 #endif
 #if CONFIG_TASK_STACKS && !CONFIG_DEBUGLINK
 #error "CONFIG_TASK_STACKS needs CONFIG_DEBUGLINK"
+#endif
+#if CONFIG_TASK_CPU && !CONFIG_DEBUGLINK
+#error "CONFIG_TASK_CPU needs CONFIG_DEBUGLINK"
 #endif
 #if CONFIG_DEBUG_MEM && !(CONFIG_DEBUGLINK || CONFIG_RX2_DL_SERVER)
 #error "CONFIG_DEBUG_MEM needs CONFIG_DEBUGLINK or CONFIG_RX2_DL_SERVER"

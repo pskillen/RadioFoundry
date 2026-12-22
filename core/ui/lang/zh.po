@@ -830,6 +830,11 @@ msgid "%: charge soon"
 msgstr "%：请尽快充电"
 
 #: core/ui/ui_app.c
+msgctxt "HEAT_BANNER_TOO_HOT"
+msgid "Radio too hot: let it cool"
+msgstr "电台过热：请降温"
+
+#: core/ui/ui_app.c
 msgctxt "FOTA_TOAST_RECEIVING"
 msgid "{Receiving update|Receiving}"
 msgstr "{正在接收更新|接收更新}"
@@ -6283,6 +6288,11 @@ msgstr "紧急呼叫"
 msgctxt "EMERG_HINT"
 msgid "OK acknowledge  Back hide"
 msgstr "OK 确认  返回 隐藏"
+
+#: core/ui/ui_screens.c
+msgctxt "HEAT_STATE_POWERING_OFF"
+msgid "Overheating, powering off"
+msgstr "过热，正在关机"
 
 #: core/ui/ui_screens.c
 msgctxt "VOL_LABEL_SHORT"

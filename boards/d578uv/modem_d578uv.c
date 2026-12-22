@@ -35,7 +35,7 @@
 #if CONFIG_YSF
 #define MODEM_TASK_STACK	534
 #elif CONFIG_AIR
-#define MODEM_TASK_STACK	478
+#define MODEM_TASK_STACK	486	// (8 words over the 478 the M17 branch carried; unverified after the merge)
 #else
 #define MODEM_TASK_STACK	352
 #endif

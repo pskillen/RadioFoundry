@@ -563,6 +563,7 @@ transmission. The board answers the hand mic's hello through the tunnel. The hos
 | message | 1000, 1300, 1700 Hz rising, 60-90 ms each | a text message arrived: the UI asks for it (`radio_req_beep(BEEP_MESSAGE)`) when Settings > Sound > Message tone is on |
 | system back | 1000 Hz, 1400 Hz, 60 ms each | a trunked system found again from its fallback channel ([dmr-trunking.md](dmr-trunking.md) 12.5) |
 | call alert | 1400 / 1100 Hz trill, 40 ms steps, twice with 200 ms between (680 ms) | DMR: a call alert received: the UI asks for the ring (`radio_req_beep(BEEP_CALL_ALERT)`) with the banner; also every 2 s while a Tier III individual call rings this radio ([dmr-trunking.md](dmr-trunking.md)). No setting of its own: only Tone volume 0 (or a volume of 0, where beeps follow the volume) silences the ring, so a setting meant for messages never hides a page |
+| overheat | 1400, 1000, 700 Hz falling, then 1400, 700 Hz (120-200 ms each) | the over-temperature warning starts (5.8); not its reminders. No setting turns it off |
 | sweep | 400 ms silence, then 150 Hz to 3.8 kHz over 4 s, phase continuous | the speaker test, from the debug link only (op 22, which can delay it); `test_speaker_sweep` measures the speaker's response and whether the audio path plays it whole |
 
 The four tones with a settings area key (`radio_tone_rows` in `core/radio/radio_keys.h`,
@@ -993,6 +994,51 @@ receive audio from a signal is open, P25, NXDN and YSF calls included. A board w
 a carrier present uses this state: backlight PWM that reaches the synthesizer, for one.
 A beep or other local PCM alone never sets `rx_open`.
 
+
+### 5.8 Over-temperature (CONFIG_THERMAL)
+
+The radio core reads the MCU's die temperature once a second, from the board's sensor of kind `TEMP_KIND_MCU` in
+`board_t.temp` ([temperature.md](temperature.md) 4; 0.1 C; `core/radio/thermal.c` decides, `radio_sm.c` `thermal_poll`
+acts). The monitor does not read the sensor itself: the reading is the framework's. A board without that sensor has no
+reading and nothing happens; the [feature matrix](../feature-matrix.md) lists which radios have it (`THERMAL`).
+
+| Level | Enters | Leaves | What happens |
+|---|---|---|---|
+| Warning | 65 C or more for 3 s in a row | under 60 C (one reading) | The overheat beep once (4), and the UI's banner "Radio too hot: let it cool" (`view.thermal_popups` counts it). The banner again every 3 min while it lasts, without the beep. Nothing else changes |
+| Halt | 80 C or more for 3 s in a row, or the first reading after start-up at 80 C or more | never: only a reset | 5.8.1 |
+
+Why these points: the STM32F405's junction limit is 105 C (the -6 temperature range), and the sensor reads the die.
+The sensor reads warmer than the case. The warning leaves 40 C of margin, the halt 25. The readings are approximate, and so are the points. An STM32F4 board
+(`platform/stm32f4/temp_math.h`) reads the sensor by what the part's factory calibration words hold: both plausible,
+linear between the two points (30 C and 110 C); only the 30 C word plausible, the data sheet's typical slope (3.1 counts
+per C) through that one point; neither, the typical slope alone (943 counts at 25 C), the coarsest. Each radio's hardware
+page says which its part gives. The first reading halting at once keeps a
+reset loop from cooking the radio.
+
+#### 5.8.1 The halt
+
+1. Every keying is refused from the halt on (`tx_held`, as TX inhibit), and a PTT press is dropped before it reaches
+   the PTT logic.
+2. What is on the air ends through its own path: PTT and VOX as at a release, without the roger beep (a DMR call sends
+   its terminator); the hotspot's keying drops at once.
+3. Once nothing is on the air, or after 2 s whatever is: `tx_off`, the speaker path off, the LEDs off. The radio core
+   then sets `view.thermal_off` and stops polling and taking requests until a reset.
+4. The UI shows the overheating screen (`screen=overheat`) over every other, the hotspot's too, keeps the backlight on
+   and ignores every key.
+5. The housekeeping task (`core/app/app.c`) sees `radio_thermal_off_wanted()`, waits 4 s for the message, saves the
+   settings and drops the power latch. A radio still running then (no software power-off, or the knob holds the
+   supply) stays as it is: parked, the screen up, the watchdog fed by the idle task, no transmission until a reset.
+
+#### 5.8.2 Debug link
+
+The `sensors` section ([debuglink.md](debuglink.md) 3.7) carries the sensor's reading (`sensor.<i>.dc`, kind `mcu`) and,
+after the fan, the monitor's keys: `thermal` (`ok`, `warn`, `halt`), `thermal.c10` (the reading it last acted on), `thermal.warnings`
+(warnings entered since start-up), `thermal.popups` (banners: warnings and reminders), `thermal.halts` (0 or 1),
+`thermal.off` (parked) and `thermal.test` (a test value is in force).
+
+RADIO op 48 is a test hook: a temperature in 0.1 C in place of the sensor's, RAM only, so a reset clears it; no argument
+gives the sensor back. It drives the monitor as a real reading would, halt included, and a halt it causes holds until
+a reset. `rfoundry_debug.py radio thermal-test C10` and `... thermal-test clear`.
 
 ## 6. TX power, calibration, band limits
 

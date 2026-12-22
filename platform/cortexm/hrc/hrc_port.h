@@ -22,6 +22,7 @@
 //                                      the three lines' NVIC enable, pending and active bits (bits 0-2, 8-10, 16-18)
 //   hrc_port_pin_set(port, pin, level), hrc_port_pin_get(port, pin), hrc_port_bus_delay()
 //                                      the configuration port's bit-banged lines; the delay keeps its clock near 1-2 MHz
+//   hrc_port_bus_select_extra()        more time around chip select at a CPU clock that needs it, else nothing
 //   hrc_port_voice_xfer(spi, tx, rx, len)
 //                                      one voice port transfer on the SPI, polled (tx NULL: send 0xFF; rx NULL: discard);
 //                                      false on a stuck peripheral. The caller masks interrupts

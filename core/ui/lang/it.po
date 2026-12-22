@@ -828,6 +828,11 @@ msgid "%: charge soon"
 msgstr "%: ricarica presto"
 
 #: core/ui/ui_app.c
+msgctxt "HEAT_BANNER_TOO_HOT"
+msgid "Radio too hot: let it cool"
+msgstr "Radio troppo calda: lasciala raffreddare"
+
+#: core/ui/ui_app.c
 msgctxt "FOTA_TOAST_RECEIVING"
 msgid "{Receiving update|Receiving}"
 msgstr "{Ricezione aggiornamento|Ricezione}"
@@ -6281,6 +6286,11 @@ msgstr "EMERGENZA"
 msgctxt "EMERG_HINT"
 msgid "OK acknowledge  Back hide"
 msgstr "OK conferma  Indietro nascondi"
+
+#: core/ui/ui_screens.c
+msgctxt "HEAT_STATE_POWERING_OFF"
+msgid "Overheating, powering off"
+msgstr "Surriscaldata, spegnimento"
 
 #: core/ui/ui_screens.c
 msgctxt "VOL_LABEL_SHORT"

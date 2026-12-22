@@ -452,6 +452,8 @@
  "screen.m17_contacts": "Contatti M17 in Contatti",
  "screen.m17_message_talk_to": "Scegliere a chi va un messaggio M17",
  "screen.m17_talk_to_save": "Salvare come contatto un nominativo digitato",
+ "screen.overheat": "La radio è troppo calda: la trasmissione si ferma",
+ "screen.banner_overheat": "Un avviso che la radio è troppo calda",
  "screen.tools": "Strumenti",
  "screen.satellite": "Tracciamento satelliti",
  "screen.satellite_passes": "Prossimi passaggi dei satelliti",

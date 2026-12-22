@@ -35,9 +35,9 @@ typedef struct {
 	// The RF is back on the receive frequency after every burst, so a transmission can listen between its bursts on
 	// a split channel too (the modem's tx_listen_split)
 	bool listen_split;
-	// The air interface provider (hrc_air) has been checked on air on this board, receive and transmit: its fits lose
-	// AIR_FIT_UNTESTED
-	bool air_verified;
+	// Profiles checked on air on this board (1u << air_profile_id_t); fit directions without a bit keep AIR_FIT_UNTESTED
+	uint16_t air_verified_rx;
+	uint16_t air_verified_tx;
 #if CONFIG_AIR
 	// The board's receive copy (HRC_BASEBAND: its measured band and rx_eq), board.baseband too; NULL: hrc_baseband
 	const hal_baseband_t *copy;
@@ -54,6 +54,9 @@ void hrc_dmr_rx_restart(void);
 // or left since), the board's tx_end ends the transmission and true; else false (the core calls tx_off())
 bool hrc_dmr_tx_end(void);
 bool hrc_dmr_tx_active(void);
+// The transmission receives between its bursts (the modem's tx_listen: an SFR's inbound slot, a repeater's outbound
+// on a split channel). Without it the slot engine ignores what it hears while it sends
+bool hrc_dmr_tx_listening(void);
 void hrc_dmr_tx_drop(void);
 // FM receive audio (fm_rx_audio.c): fn runs from the modem's system interrupt for each half the modem fills; NULL
 // stops it. The system interrupt stays on for it outside DMR
@@ -99,6 +102,7 @@ static inline void hrc_dmr_leave(void) {}
 static inline void hrc_dmr_rx_restart(void) {}
 static inline bool hrc_dmr_tx_end(void) { return false; }
 static inline bool hrc_dmr_tx_active(void) { return false; }
+static inline bool hrc_dmr_tx_listening(void) { return false; }
 static inline void hrc_dmr_tx_drop(void) {}
 static inline bool hrc_dmr_fm_rx_hook(void (*fn)(void)) { (void)fn; return false; }
 #endif

@@ -452,6 +452,8 @@
  "screen.m17_contacts": "M17 contacts in Contacts",
  "screen.m17_message_talk_to": "Choosing who an M17 message goes to",
  "screen.m17_talk_to_save": "Saving a typed callsign as a contact",
+ "screen.overheat": "The radio too hot: transmit stopped",
+ "screen.banner_overheat": "A warning that the radio is too hot",
  "screen.tools": "Tools",
  "screen.satellite": "Satellite tracking",
  "screen.satellite_passes": "Upcoming satellite passes",

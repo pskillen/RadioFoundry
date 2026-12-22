@@ -99,6 +99,9 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
 // TX data advance (hrc7000_t.tx_pre_on): the chip's 0.4 ms until the inbound burst's offset against the outbound is
 // measured here. The other FD6818 board needed 1.1 ms
 #define TX_PRE_ON		4u
+// Modem DAC_CONTROL (hrc7000_t.dac_control): both baseband DACs on at full power, as the radio's own firmware writes it
+// at start-up and never again (hardware-dm32.md 3.8). The driver's 0x8000001B powers DAC B down and sets b3 / b0
+#define DAC_CONTROL_DM32	0x80000000u
 // FM TX limiter (FM_DEV_COEF b23:16, hrc7000_t.fm_tx_limit) at 12.5 / 25 kHz: the driver's default 4 holds mic audio
 // to about 1.65 kHz peak at 25 kHz (modem-hrc7000.md 8.4). The values measured on the other FD6818 board; at 12.5 kHz a loud whistle and
 // voice peaked at 1.3 kHz (99.9 %) on the SDR bench, so the 12.5 kHz value may still be low. 25 kHz not measured yet
@@ -142,6 +145,9 @@ static rfbus_3w_t fd_bus;
 static hrc7000_t modem;
 static bool rf_b;		// the newer RF section: FD6818 set-up B (rf_detect)
 static bool rf_unlocked;	// neither set-up locked the synthesizer: no transmitting
+// A DMR transmission's FD6818 0x40 TX word (fd6818_dmr_tx_cal; 0: none, 0x40 holds its band word). The next rx_tune
+// retunes in full, which puts the band word back
+static uint16_t dmr_r40;
 
 static radio_mode_t mode = RADIO_MODE_FM;
 static uint32_t rx_hz;
@@ -337,12 +343,17 @@ static bool ref_trim(int16_t ppb)
 #endif
 
 // The LNA off and the FD6818 idle then TX, on the TX frequency (a split channel's one synthesizer moves for the burst
-// and back)
+// and back). Set-up B unmutes 0x50's TX audio at every burst; set-up A keeps it muted through the transmission (tx)
 static void burst_switch(void)
 {
 	lna(tx_hz, false);
 	fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, synth_hz(tx_hz));
-	fd6818_tx_audio(&fd, true);
+	if (dmr_r40 != 0u && tx_hz != rx_hz) {
+		fd6818_write(&fd, FD6818_REG_BAND_B, dmr_r40);	// the retune to the TX frequency wrote the band word
+	}
+	if (rf_b) {
+		fd6818_tx_audio(&fd, true);
+	}
 }
 
 // One burst's TX on, from the RF task (dmr_rfburst.h): the key-up's points in time order (the boost, the PA on, the
@@ -401,8 +412,10 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
 }
 
 // The burst's TX off, after the task's hold to its last symbol: the drive to 0 and the loop's own fall (power_levels.h),
-// then the PA off, the FD6818 and the LNA back to RX, so the radio hears the other slot (the hotspot listens while
-// keyed)
+// then the PA off and the FD6818 back to RX. The LNA comes back on only when the transmission listens between its
+// bursts (an SFR's inbound slot, a repeater's outbound): otherwise the slot engine ignores what it hears, and the LNA
+// stays off to the transmission's end, as the radio's own firmware keeps it (hardware-dm32.md 8.5). Switched at every
+// burst, its supply step came inside every burst's start. rx_tune turns it on again at the end
 static void burst_off(hrc_rfburst_wait_fn wait)
 {
 	(void)wait;
@@ -412,7 +425,9 @@ static void burst_off(hrc_rfburst_wait_fn wait)
 #endif
 	pa_off();
 	fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, synth_hz(rx_hz));
-	lna(rx_hz, true);
+	if (!dmr_keyed || hrc_dmr_tx_listening()) {
+		lna(rx_hz, true);
+	}
 }
 
 // The fall 300 us after the last symbol's point, inside the guard (hardware-dm32.md 8.5): the drive and the PA cut at
@@ -429,9 +444,13 @@ static const int16_t copy_eq[8] = { -711, 2291, -7732, 26366, -3784, 54, 342, -4
 const hal_baseband_t dm32_copy = HRC_BASEBAND(3200u, copy_eq, 8, 3);
 #endif
 
-// air_verified: P25 (conventional and trunked) and NXDN at both rates checked both ways (hardware-dm32.md 17.3)
+// air_verified_*: P25 (conventional and trunked) and NXDN at both rates checked both ways (hardware-dm32.md 17.3).
+// YSF and P25 Phase 2 keep the verified state upstream's single flag gave them
 static const hrc_dmr_board_t dmr_board = { .burst = &rf_board, .tx_end = dmr_tx_end, .listen_split = true,
-	.air_verified = true,
+	.air_verified_rx = (1u << AIR_PROFILE_P25) | (1u << AIR_PROFILE_NXDN48) | (1u << AIR_PROFILE_NXDN96) |
+			   (1u << AIR_PROFILE_YSF) | (1u << AIR_PROFILE_P25P2),
+	.air_verified_tx = (1u << AIR_PROFILE_P25) | (1u << AIR_PROFILE_NXDN48) | (1u << AIR_PROFILE_NXDN96) |
+			   (1u << AIR_PROFILE_YSF),
 #if CONFIG_AIR && !defined(BOARD_EXTERNAL_DESCRIPTOR)
 	.copy = &dm32_copy,
 #endif
@@ -494,6 +513,7 @@ static void init(void)
 {
 	hrc7000_attach(&modem, (volatile uint32_t *)HRC7000_REG_BASE, (volatile uint8_t *)HRC7000_BUF_BASE);
 	modem.tx_pre_on = TX_PRE_ON;
+	modem.dac_control = DAC_CONTROL_DM32;
 	hrc_modem_analog_init(DAC_C_INIT);
 	pa_off();
 	lna(0, false);
@@ -587,7 +607,8 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 		return false;
 	}
 	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
-	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && !asleep;
+	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && !asleep && dmr_r40 == 0u;
+	dmr_r40 = 0u;
 	wake();
 	fm_key_down();
 	pa_off();
@@ -689,6 +710,16 @@ static void keyup_plan(uint32_t hz)
 }
 #endif
 
+// PTB14 (the mic route) for a digital transmission (DMR, M17, P25, NXDN: the DMR branch of tx()). The stock firmware
+// writes 0 ("Enter DMR TX", hardware-dm32.md 8.5), and with it the vocoders get the mic quiet, on a standing offset
+// (MIC_PCM_DB makes up the level). Another board with the same chips and switches keeps it high for DMR as for FM
+// (hardware-dm1801pro.md 3.1). True was tried on air on 2026-11-29 and is wrong here: it put the mic on the carrier
+// (the FD6818's FM input modulated the 4FSK: M17 eye 0.61 to 0.07, BER 0.6 %, the codec ADC silent; DMR the same).
+// Kept as a switch for the bench, not to be turned on without a new measurement
+#ifndef DIGITAL_TX_MIC_PATH
+#define DIGITAL_TX_MIC_PATH	false
+#endif
+
 static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 {
 	if (!board_in_band(hz, true) || rf_unlocked) {
@@ -721,11 +752,18 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 		// receives: the FD6818 in RX and the LNA on until the RF task switches to the first burst (burst_on). In TX
 		// here, the hotspot, which keys to listen, heard nothing until its first burst
 		if (!BOARD_PATH_PIN_BY_MODE) {
-			hrc_pin_write(PIN_MIC_PATH, false);
+			hrc_pin_write(PIN_MIC_PATH, DIGITAL_TX_MIC_PATH);
 		}
 		lna(have_rx ? rx_hz : hz, true);
 		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
 		fd6818_set_state(&fd, FD6818_STATE_RX);
+		// 0x40's TX word, as the radio's own firmware writes it at digital PTT (hardware-dm32.md 8.3); without it
+		// DMR transmitted on the band word. Without calibration 0x40 keeps its band word
+		dmr_r40 = bf_cal_valid() ? fd6818_dmr_tx_cal(&fd, bf_cal_tx_byte(hz, BF_ROW_REG40)) : 0u;
+		if (!rf_b) {
+			// Set-up A: 0x50's TX audio muted for the whole transmission, as that firmware's digital PTT writes it
+			fd6818_tx_audio(&fd, false);
+		}
 		dmr_keyed = true;
 #if CONFIG_DMR
 		hrc_rfburst_arm();
@@ -1136,13 +1174,16 @@ bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool 
 	return fd6818_chip_reg(&fd, chip, page, reg, val, write);
 }
 
-// Digital gain on the mic PCM before the AMBE+2 encoder (hal_radio_t.mic_pcm_db, with the core's limiter). Measured
-// off air: speech from this radio's AMBE+2 encoder decoded at -31 dBFS (rms of the loudest 30 % of 100 ms blocks)
-// against -18 dBFS for another maker's handheld decoded the same way, while the encoder itself reaches full scale (a
-// speech clip on DMR). 12 dB brings normal speech to about that radio's level. Digital rather than the codec's
-// analogue gain (GCR_ADCL, 11 dB): that register also feeds the VOX meter and every other use of the mic ADC, and a
-// 16-bit PCM at -31 dBFS still has 60 dB and more over its quantization, so the analogue gain buys nothing audible
-#define MIC_PCM_DB		12
+// Digital gain on the mic PCM before the vocoders' encoders (DMR's AMBE+2, NXDN through the same path, M17's Codec 2;
+// hal_radio_t.mic_pcm_db, with the core's high-pass and limiter). P25 and FM don't read it. First 12 dB, from DMR off
+// air on 2026-11-19 (speech decoded at -31 dBFS against another maker's handheld's -18). On air with M17 on 2026-11-29
+// (PTB14 low, cable out) +12 left the decoded voice at -46 dBFS RMS at step 5 and -37 / -19 peak at step 10 (+22, the
+// top of the setting, the limiter never cutting) against about -16 / -1.5 for a normal M17 radio. 24 puts step 5 near
+// what step 10 gave and step 10 at +34. Provisional, pending a bench sweep. The idle mic is safe at +34: the high-pass
+// takes off the standing offset (about 2750), which would otherwise hold the limiter near +20 dB. Digital rather than
+// the codec's analogue gain (GCR_ADCL, 11 dB): that register also feeds the VOX meter and every other use of the mic
+// ADC
+#define MIC_PCM_DB		24
 
 const hal_radio_t dm32_radio = {
 	.mic_pcm_db = MIC_PCM_DB,

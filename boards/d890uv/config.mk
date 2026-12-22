@@ -13,6 +13,7 @@ BOARD_NOT_WRITTEN += SFR_CWID	# needs SFR (above)
 BOARD_NOT_WRITTEN += VOX	# no microphone level: the microphone reaches only the DMR baseband (hal_power_t.mic_level)
 BOARD_NOT_WRITTEN += REF_TRIM	# the reference oscillator trim (hal_radio_t.ref_trim)
 BOARD_NOT_WRITTEN += SPEAKER_SELECT	# the speaker microphone's own speaker path (hal_radio_t.speaker_select)
+BOARD_NOT_WRITTEN += THERMAL	# no MCU die sensor (TEMP_KIND_MCU in board_t.temp) is written for this radio
 BOARD_REQUIRED := FM
 # Beeps: a tone on PB9 through the radio's tone hook (radio_d890uv.c beep_tone()). The MCU has no PCM path of its
 # own: the baseband sends the microphone's PCM to the P25 voice codec (BOARD_MODEM_PCM, modem-sct.md 7.3), the codec

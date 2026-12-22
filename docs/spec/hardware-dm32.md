@@ -279,6 +279,13 @@ channel), DATA_A 0x08, DATA_B 0x0C, DATA_C 0x10. Output pins DAC_VOUT_MCUA/B/C o
 At init RadioFoundry writes PD_CTRL = 0x01 (A off, B and C on), PD_MODE_EN = 0x01, clears IO_DIPLEX2 bit 28 (channel B
 pin to DAC). FM receive sets PD_CTRL bit 1 (B off); DMR and FM transmit must clear it again.
 
+The HR_C7000's own baseband DACs are a separate pair, set by its DAC_CONTROL (`hrc7000_t.dac_control`,
+[modem-hrc7000.md](modem-hrc7000.md) 4, step 14). RadioFoundry writes 0x80000000, both on at full power, as the radio's
+own firmware does at start-up; it never writes the register again, at PTT or on a channel change. The driver's default
+0x8000001B powers the modem's DAC B down, sets its low-power bit and the undocumented b3 / b0. Which signal that DAC
+drives on this board is not known; the radio's own firmware runs every mode with it on. Part of the DMR burst-start
+changes (8.5).
+
 ### 3.9 GPIO banks and the pin index scheme
 
 Pin index 0–95: 0–31 GPIO A (PTA0–31), 32–63 GPIO B (bit = index − 32), 64–95 GPIO C (bit = index − 64). All tables
@@ -482,7 +489,7 @@ ground. Whether F1/F2 are routed anywhere on the DM-32UV board is unknown (3.11)
 | 0x28 | PTB8 | Keypad backlight | out | high = on |
 | 0x2B | PTB11 | PTT | in | low = pressed |
 | 0x2C | PTB12 | GPS power | out | **low = GPS on**, high = off |
-| 0x2E | PTB14 | Audio path select: mic to analog FM path vs to DMR codec | out | 1 = analog (FM TX), 0 = DMR; set at each TX start, and 0 while APRS tones play in FM TX (9.1) |
+| 0x2E | PTB14 | Audio path select: mic to analog FM path vs to DMR codec | out | 1 = analog (FM TX), 0 = DMR in the stock firmware; set at each TX start, and 0 while APRS tones play in FM TX (9.1). RadioFoundry drives 0 for digital TX, as stock (`DIGITAL_TX_MIC_PATH`, `radio_dm32.c`). 1, as the DM-1801 Pro does, was tried on air on 2026-11-29 and put the mic on the carrier (9.1) |
 | 0x2F | PTB15 | FD6818 audio switch | out | 1 = the FD6818's audio output to the speaker and away from the C7000's ADC; 0 = the audio into the C7000 (DMR receive needs this) and the speaker on the codec (measured) |
 | 0x31–0x34 | PTB17–20 | Keypad columns 1–4 | in | low = key closed |
 | 0x35 | PTB21 | Audio power amplifier enable | out | high = on |
@@ -722,6 +729,7 @@ squelch and CTCSS decode chatter. With the AFC off the harmonics stay at the bar
 | State register 0x30 | 0x0000 idle; 0xBFF1 RX on; 0xC1FE TX on. Always go through idle between RX and TX |
 | Bandwidth 0x43 | 0x3028 = 25 kHz FM; 0x4008 = 12.5 kHz FM; **0x4048 = DMR** (12.5 kHz with bit 6 set) |
 | FM TX extra writes | 0x3F = 0000, 0x40 = 34EA, 0x37 = 1D0F before switching to TX (analog only); then 0x24 = 0000 (its receive value back at the next switch to RX) and, with a valid calibration, 0x40 = 0x3400 \| the band's TX deviation byte (calibration +0x1C UHF / +0xAB VHF, the `BF_ROW_REG40` row). 0x50 = 3B18 after the switch to TX, BB18 when the transmission ends |
+| DMR TX extra writes (set-up A) | at key-up, as the radio's own firmware writes them at digital PTT: 0x50 = BB18 (TX audio muted; no burst unmutes it, 8.10), 0x40 = 0x3480 + the band's calibration byte (the `BF_ROW_REG40` row; `fd6818_dmr_tx_cal`). Without calibration 0x40 keeps its band word. Before, DMR transmitted on the RX band word (39F0 at 438 MHz). On a split channel the burst's retune writes the band word, so the burst switch writes the TX word again after it. The next receive set-up retunes in full, which puts the band word back. The base differs from FM's 0x3400; both add the same byte |
 
 Band select by frequency (f in 10 Hz units; first matching row wins):
 
@@ -779,10 +787,14 @@ on the 4FSK, and the SDR bench decoded none of the DMR bursts the radio sent and
 | Each DMR burst | at the modem RF TX interrupt: FD6818 0x30 = 0000 then C1FE. A one-shot timer started when the burst is armed (in the TX timeslot interrupt) fires after the DMR PA delay and then raises the band's PA select and writes DAC B (section 8.6) |
 | After each DMR burst | DAC B = 0; both PA selects low; FD6818 0x43 = the RX bandwidth, 0x30 = 0000, 0x30 = BFF1 |
 
-RadioFoundry departs from "Enter DMR TX" in one place: it leaves the FD6818 in RX (0x30 = BFF1) with the RX band's LNA on, and
-turns the LNA off at each burst's RF TX interrupt and back on after the burst. The hotspot keys the transmitter to
+RadioFoundry departs from "Enter DMR TX" in one place: it leaves the FD6818 in RX (0x30 = BFF1) with the RX band's LNA on
+until the first burst, and turns the LNA off at that burst's RF TX interrupt. The hotspot keys the transmitter to
 listen (`radio_sm.c`, hotspot_arm); with C1FE and the LNAs off at key-up, the radio heard nothing until its first
 burst. Found on a board with the same chips (measured there); DMR TX off air still passes on the DM-32UV with the change (measured).
+After a burst the LNA comes back on only when the transmission listens between its bursts (the modem's `tx_listen`: an
+SFR's inbound slot, a repeater's outbound; `hrc_dmr_tx_listening`). Otherwise it stays off to the transmission's end,
+as in the radio's own firmware. Switched on and off at every burst, its supply step came inside every burst's start,
+where the transmitted carrier wandered by about ±400 Hz for 2-17 ms.
 
 Split channels (RX and TX frequencies differ: a repeater or a duplex hotspot) have one synthesizer for both. RadioFoundry keeps
 it on the RX frequency from key-up on, so the radio hears the downlink's CACH and sync between bursts and can time its
@@ -1169,8 +1181,9 @@ and 0x0C read back by hand, and air band AM.
 | 0x30 into RX / TX | idle, then 0xBFF1 / 0xC1FE | idle, 0x0200, then 0xBFF1 / 0xC1FE |
 | 0x1A, 0x40 | band words (8.3) | 0x1A not written; 0x40 = 0x34F0, on FM transmit 0x3480 + the calibration byte |
 | DMR 0x47 / 0x48 | 0x0140 / 0xBBB8, with the modem's AF receive gain (RF_MODE bits 23:16) at 0x4C. With 8.2's 0xBBBF and the modem's default 0x26, a strong carrier put PHASE_OUT on its rails and DMR lost sync about 1 kHz off frequency, and at -40 dBm a carrier 2.5 kHz low was lost. These decoded every call from -2500 to +2500 Hz (the bench's limit) at -40 dBm, at 0.0-1.1 corrected bits per frame. On frequency they corrected about 0.05 bits per frame, against up to 0.3 before. In seven interleaved rounds each, these decoded 771 bursts in total and the earlier levels 781; the count varied more than that from one round to the next. The bench unit's reference sits about 250 Hz high, so its low edge has less margin | 0x6943 / 0xB2FF; the DM-1801 Pro's 0x0140 / 0xB2F5 gave no DMR sync (user); 0x6943 / 0xB2FD works both ways (user, 2) on a repeater, but gave no sync at all from an MMDVM hotspot's MS bursts at -101 dBm; 0x48 bits 3:0 (the AF level into the modem) at 0xF took its calls (user, 3) |
-| 0x50 around TX | 0x3B18 after each switch to TX (FM, and each DMR burst), 0xBB18 when the transmission ends (b15 = TX audio mute, b9:0 the limit) | same |
+| 0x50 around TX | FM: 0x3B18 after the switch to TX. DMR: 0xBB18 at key-up and through the whole transmission, as the radio's own firmware writes it at digital PTT. 0xBB18 when the transmission ends (b15 = TX audio mute, b9:0 the limit) | 0x3B18 after each switch to TX (FM, and each DMR burst), 0xBB18 when the transmission ends |
 | 0x40 on FM transmit | 0x3400 \| the calibration byte | 0x3480 + the calibration byte |
+| 0x40 on DMR transmit | 0x3480 + the calibration byte (8.3) | not written: the band word |
 | 0x24 (tone decoder input selects) | 0 on FM transmit, the value before it back at the next switch to RX | same |
 | 0x7D | 0xE35E (receive digital gain b12:8 = 3; the low byte the analog mic step) | 0xE92C (receive digital gain 9; the same mic step, from a 1F 22 26 29 2C table where set-up A's is 16 18 1A 1C 1E) |
 | FD6818 GPIO 5 | not set | function 1: 0x33 b9 and b1 clear, 0x34 b7:4 = 1 |
@@ -1200,7 +1213,7 @@ With no receive tone RadioFoundry writes the CTCSS 0x2E / 0x2F pair.
 | Element | Detail |
 |---|---|
 | Mic | into the C7000 codec ADC (MIC input 2: CR_MIC2 bit 6 = 1) |
-| Mic routing switch | GPIO 0x2E: 1 = analog FM path, 0 = DMR path |
+| Mic routing switch | GPIO 0x2E: 1 = analog FM path, 0 = DMR path (the stock firmware's level for DMR TX). With 0 the vocoders got the mic about 24 dB under the 19 Nov DMR level, on a standing offset of about 2750 (M17, cable out, 2026-11-29). The DM-1801 Pro keeps 1 for DMR. Here 1 for digital TX (`DIGITAL_TX_MIC_PATH`, tried 2026-11-29) took the speech off the codec ADC and put the mic on the FM input, modulating the 4FSK carrier (M17 eye 0.61 to 0.07, BER 0.6 %; DMR the same), so RadioFoundry keeps 0 and makes up the level on the PCM (9.1) |
 | Programming cable's host-to-radio line | Reaches the codec ADC on the DMR path: a 3 kHz square (0x55 at 6000 baud) reads 18 dB over a quiet over. FM transmit shows almost nothing: squares of 500 Hz to 3 kHz on the line add at most about 25 Hz of deviation with 0x2E = 1, and nothing with 0x2E = 0 during APRS tones, the codec's microphone muted or not. The line is the PTT line too: the 6000-baud square reads as framing errors only, and the 10 ms key scan, in step with the square, can see the pin low on every scan. That made a PTT press before the shared PTT gate counted flagged characters (issue #877, 6.2) |
 | Speaker | codec DAC line out 2 (LINEOUT_CTRL bit 0, `line2out_en`) → speaker source switch GPIO 0x2F → audio PA (enable GPIO 0x35) |
 | Speaker source | 0x2F = 1: the FD6818's AF output (and the C7000's AF input disconnected: PHASE_OUT goes flat); 0x2F = 0: the codec line out, AF into the C7000. 0x2E is driven as its complement outside TX. The amplifier (0x35) goes off before 0x2F changes (measured) |
@@ -1238,9 +1251,12 @@ Mic level at the vocoder (measured 2026-11-19, a person at the mic, an over thro
 captured on an SDR and decoded in software): speech at -31 dBFS (rms of the loudest 30 % of 100 ms blocks), 13 dB
 under another maker's handheld's digital voice decoded the same way (-18 dBFS); clear, only quiet. The encoder reaches
 full scale (the bench's speech clip on DMR), so the level is lost in the mic path: GCR_ADCL's 11 dB, with no other
-gain. The board leaves the register as it is (it also feeds the VOX meter) and asks for 12 dB on the PCM before the
-AMBE+2 encoder, with the core's peak limiter (`hal_radio_t.mic_pcm_db`, [radio-features.md](radio-features.md) 3.6).
-Expected: about -19 dBFS; not yet measured on air.
+gain. The board leaves the register as it is (it also feeds the VOX meter) and asks for gain on the PCM before the
+vocoders' encoders (DMR, NXDN and M17), with the core's high-pass and peak limiter (`hal_radio_t.mic_pcm_db`,
+[radio-features.md](radio-features.md) 3.6). It was 12 dB. On air with M17 (2026-11-29, cable out, PTB14 low) +12
+decoded at -46 dBFS RMS at step 5 and -37 dBFS RMS / -19 peak at step 10 (+22, the top of the setting, the limiter
+never cutting), against about -16 / -1.5 for a normal M17 radio. It is now **24 dB** (step 5 near what step 10 gave,
+step 10 +34 dB): a provisional figure, pending a bench sweep of the levels against the setting.
 
 APRS AFSK transmit (measured on the SDR bench, a UHF test frequency, 25 kHz, lowest power): the tones go out with
 the microphone on the DMR path (0x2E = 0) and the codec's microphone muted. On the FM path (0x2E = 1) the microphone

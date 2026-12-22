@@ -396,6 +396,11 @@ airSoftmodemTxTest: airSoftmodemTxTest.c $(CORE)/air/air_softmodem_tx.c $(CORE)/
 TESTS   += airTapTest
 airTapTest: airTapTest.c $(CORE)/air/air_tap.c $(CORE)/air/air_tap.h $(CORE)/air/air_softmodem.c $(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_softmodem.h $(CORE)/air/air_framer.c $(CORE)/air/air_session.c $(P25) $(NXDN) $(FEC) $(ROOT)/hal/hal_baseband.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -o $@ airTapTest.c $(CORE)/air/air_tap.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_framer.c $(CORE)/air/air_session.c $(P25) $(NXDN) $(FEC) -lm
+# The soft modem's level tracking with no level published, at 8, 16 and 48 kHz (built with NXDN's receive filter, as
+# the boards with a slope tap build it)
+TESTS   += airSoftmodemLevelTest
+airSoftmodemLevelTest: airSoftmodemLevelTest.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_softmodem.h $(CORE)/dsp/fxp.h $(ROOT)/hal/hal_baseband.h
+	$(CC) $(CFLAGS) -DAIR_SOFTMODEM_NXDN_RX=1 -I$(ROOT)/hal -Wshadow -o $@ airSoftmodemLevelTest.c $(CORE)/air/air_softmodem.c $(NXDN) $(P25) $(FEC) -lm
 
 airFramerTest: airFramerTest.c $(CORE)/air/air_framer.c $(CORE)/air/air_framer.h $(CORE)/air/air_syms.h $(ROOT)/hal/hal_air.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ airFramerTest.c $(CORE)/air/air_framer.c
@@ -478,6 +483,7 @@ run: $(TESTS)
 	./airSoftmodemTest > airSoftmodemTest.out || { cat airSoftmodemTest.out; exit 1; }; tail -1 airSoftmodemTest.out
 	./airSoftmodemTxTest > airSoftmodemTxTest.out || { cat airSoftmodemTxTest.out; exit 1; }; tail -1 airSoftmodemTxTest.out
 	./airTapTest > airTapTest.out || { cat airTapTest.out; exit 1; }; tail -1 airTapTest.out
+	./airSoftmodemLevelTest > airSoftmodemLevelTest.out || { cat airSoftmodemLevelTest.out; exit 1; }; tail -1 airSoftmodemLevelTest.out
 	./p25EngineTest
 	./nxdnTest > nxdnTest.out || { cat nxdnTest.out; exit 1; }; tail -1 nxdnTest.out
 	./m17FrameTest
@@ -529,7 +535,7 @@ clean:
 	rm -f mdnsTest.pcap tftpTest.pcap netTest.expert hrc7000_test_slot.bin codec_desc_test.bin codec_desc_md380.bin \
 		codec_desc_md9600.bin codec_desc_md9600own.bin
 	rm -rf gen
-	rm -f $(TESTS) dmrDataTest.out fecTest.out mbeTest.out imbeEncTest.out mbe2400Test.out airSoftmodemTest.out airSoftmodemTxTest.out airTapTest.out nxdnTest.out nxdnEngineTest.out nxdnEngineTestNxdnRx.out fxpHalvesTest.out fxpHalvesSplitTest.out mbeExactTest.out mbeExactSplitTest.out mbeExactOptsTest.out mbeExactOptsSplitTest.out ipGatewayTest.pcap ipGatewayTest16.pcap ipGatewayTestShared.pcap ipGatewayTestAir440.pcap \
+	rm -f $(TESTS) dmrDataTest.out fecTest.out mbeTest.out imbeEncTest.out mbe2400Test.out airSoftmodemTest.out airSoftmodemTxTest.out airTapTest.out airSoftmodemLevelTest.out nxdnTest.out nxdnEngineTest.out nxdnEngineTestNxdnRx.out ysfTest.out fxpHalvesTest.out fxpHalvesSplitTest.out mbeExactTest.out mbeExactSplitTest.out mbeExactOptsTest.out mbeExactOptsSplitTest.out ipGatewayTest.pcap ipGatewayTest16.pcap ipGatewayTestShared.pcap ipGatewayTestAir440.pcap \
 		ipGatewayTest.expert
 	rm -rf *.dSYM out
 	rm -f *.gcda *.gcno
@@ -545,7 +551,7 @@ T3RADIO := $(CORE)/radio/radio_trunk.c $(CORE)/radio/radio_trunk_cp.c $(CORE)/co
            $(CORE)/dmr/trunk/t3_ms.c $(CORE)/dmr/trunk/t3_pdu.c $(CORE)/dmr/trunk/t3_sys.c \
            $(CORE)/dmr/trunk/t3_plan.c sim/codeplug_copy_stub.c $(RXSEEN)
 # With the DMR call stack, the AMBE voice glue and the simulated modem behind board.dmr
-RFEAT   := $(CORE)/radio/scan.c $(CORE)/radio/beep.c $(CORE)/radio/spk_aux.c $(CORE)/radio/sigtone.c $(CORE)/radio/battery.c $(CORE)/radio/roam.c $(CORE)/radio/radio_am.c $(CORE)/radio/radio_bcast.c \
+RFEAT   := $(CORE)/radio/scan.c $(CORE)/radio/beep.c $(CORE)/radio/spk_aux.c $(CORE)/radio/sigtone.c $(CORE)/radio/battery.c $(CORE)/radio/thermal.c $(CORE)/app/temp.c $(CORE)/radio/roam.c $(CORE)/radio/radio_am.c $(CORE)/radio/radio_bcast.c \
            $(CORE)/radio/vibe.c $(CORE)/radio/mic_gain.c $(CORE)/radio/ref_trim.c $(CORE)/radio/air_shift.c $(CORE)/radio/speaker_out.c $(CORE)/radio/pa_keyup.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_shift.c \
            $(CORE)/codeplug/zone_settle.c \
            $(CORE)/radio/radio_sfr.c $(CORE)/radio/radio_cwid.c $(CORE)/radio/tx_limit.c $(T3RADIO)
@@ -789,7 +795,7 @@ FMONLY  := -DCONFIG_DMR=0 -DCONFIG_DMR_PRIVACY=0 -DCONFIG_DMR_TALKER_ALIAS=0 -DC
            -DCONFIG_DMR_LRRP=0 -DCONFIG_DMR_SIGNALING=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=0 -DCONFIG_HOTSPOT=0
 APRSRT  := aprsRadioTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/radio/tones.c $(CORE)/radio/tx_limit.c $(CORE)/radio/scan.c $(CORE)/radio/beep.c $(CORE)/radio/spk_aux.c $(CORE)/radio/sigtone.c \
            $(CORE)/radio/vibe.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_shift.c $(CORE)/codeplug/zone_settle.c \
-           $(CORE)/radio/battery.c $(CORE)/radio/morse.c $(CORE)/settings/settings.c \
+           $(CORE)/radio/battery.c $(CORE)/radio/thermal.c $(CORE)/app/temp.c $(CORE)/radio/morse.c $(CORE)/settings/settings.c \
            $(CORE)/storage/storage.c $(CORE)/radio/radio_am.c $(CORE)/radio/radio_bcast.c $(CORE)/aprs/aprs.c $(CORE)/aprs/aprs_ax25.c $(CORE)/aprs/aprs_dmr.c $(CORE)/aprs/aprs_host.c $(APRSLIB) \
            $(CORE)/usbaudio/audio_mux.c $(CORE)/usbaudio/pcm_slip.c $(CORE)/ui/ui_svc_aprs.c \
            $(POSLIB) $(CORE)/ui/ui_svc_position.c
@@ -902,6 +908,10 @@ imageStampTestKept: imageStampTest.c $(CORE)/app/image_stamp.c $(CORE)/app/image
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DKEPT -o $@ imageStampTest.c $(CORE)/app/image_stamp.c
 batteryTest: batteryTest.c $(ROOT)/drivers/power/battery/battery.h
 	$(CC) $(CFLAGS) -I$(ROOT)/drivers -Wshadow -o $@ batteryTest.c
+# The over-temperature monitor's decisions (core/radio/thermal.c): levels, the 3 s hold, hysteresis, the start-up halt
+TESTS   += thermalTest
+thermalTest: thermalTest.c $(CORE)/radio/thermal.c $(CORE)/radio/thermal.h
+	$(CC) $(CFLAGS) -I$(CORE) -Wshadow -o $@ thermalTest.c $(CORE)/radio/thermal.c
 # The band check of hal/board.h, which the core and the radios share
 TESTS   += boardBandTest
 boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
@@ -917,7 +927,7 @@ run-m17-lend: m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic
 
 run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest powerSwitchTest powerKeyTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs \
-          radioCoreTestM17 m17MessageRadioTest m17MessageDebugTest m17MessageDebugTestNoPacket
+          radioCoreTestM17 m17MessageRadioTest m17MessageDebugTest m17MessageDebugTestNoPacket thermalTest
 	./aprsRadioTest
 	./afskTonegenTest
 	./radioCoreTest
@@ -970,6 +980,7 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreT
 	./batteryTest
 	./imageStampTest
 	./imageStampTestKept
+	./thermalTest
 .PHONY: run-core
 
 # The read-only codeplug (open-firmware layout and built-in channels), on fake flash images
@@ -1656,10 +1667,22 @@ run-taskStack: taskStackTest
 	./taskStackTest
 .PHONY: run-taskStack
 
+# Task run-time stats and debug link formatting, with a fake RTOS and hardware clock.
+TCPU    := taskCpuTest.c $(CORE)/app/task_cpu.c $(CORE)/debuglink/debuglink_view_tasks.c $(CORE)/debuglink/dl_fmt.c
+TESTS   += taskCpuTest
+taskCpuTest: $(TCPU) $(CORE)/app/task_cpu.h $(CORE)/app/task_stack.h $(CORE)/debuglink/debuglink.h \
+             $(wildcard stubs/task_cpu/*.h)
+	$(CC) $(CFLAGS) -Istubs/task_cpu -I$(ROOT)/hal -Wshadow -DCONFIG_TASK_CPU=1 -DCONFIG_TASK_STACKS=0 -o $@ $(TCPU)
+
+run: run-taskCpu
+run-taskCpu: taskCpuTest
+	./taskCpuTest
+.PHONY: run-taskCpu
+
 # The temperature sensors' framework: curves, the board's sensors read (core/app/temp.c, hal_temp.h)
-TEMPT   := tempTest.c $(CORE)/app/temp.c
+TEMPT   := tempTest.c $(CORE)/app/temp.c $(CORE)/radio/thermal.c
 TESTS   += tempTest
-tempTest: $(TEMPT) $(CORE)/app/temp.h $(ROOT)/hal/hal_temp.h
+tempTest: $(TEMPT) $(CORE)/app/temp.h $(ROOT)/hal/hal_temp.h $(ROOT)/platform/stm32f4/temp_math.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ $(TEMPT)
 
 run: run-temp
@@ -2107,9 +2130,24 @@ TESTS   += hrc7000CodecSlotTest
 hrc7000CodecSlotTest: hrc7000CodecSlotTest.c $(ROOT)/platform/hrc7000/codec_slot.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ hrc7000CodecSlotTest.c
 
+# STM32F4 clock arithmetic (platform/stm32f4/clock_math.h): the clock profiles, timer clocks and prescalers, the
+# registers read back, cycle counts for a time and the FSMC write timing
+TESTS   += stm32f4ClockTest
+
+stm32f4ClockTest: stm32f4ClockTest.c $(ROOT)/platform/stm32f4/clock_math.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ stm32f4ClockTest.c
+
+# STM32F4 temperature sensor (platform/stm32f4/temp_math.h): the factory calibration and the typical-slope fallback
+TESTS   += stm32f4TempTest
+
+stm32f4TempTest: stm32f4TempTest.c $(ROOT)/platform/stm32f4/temp_math.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ stm32f4TempTest.c
+
 run: run-platform
 run-platform: bk4819Test at1141Test fd6818shTest superhetTest superhetChipsTest rfbusI2cTest hrc7000ClockTest hrc7000UartFormatTest hrc7000CodecSlotTest \
-		hrc7000IrqStallTest hrc7000UartIdleTest hrc7000UartBatchTest hrc7000RfburstTest gd32TimeFoldTest rfbus3wTest
+		hrc7000IrqStallTest hrc7000UartIdleTest hrc7000UartBatchTest hrc7000RfburstTest gd32TimeFoldTest rfbus3wTest stm32f4ClockTest stm32f4TempTest
+	./stm32f4ClockTest
+	./stm32f4TempTest
 	./bk4819Test
 	./at1141Test
 	./fd6818shTest
