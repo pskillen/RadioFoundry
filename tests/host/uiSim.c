@@ -157,6 +157,10 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "home_gps_off", "gps:off" },		// the status strip's GPS dish: off (hollow)
 	{ "home_gps_search", "gps:search" },	// on, no fix (solid)
 	{ "home_gps_fix", "gps:fix" },		// with a fix (waves)
+#if CONFIG_CHANNEL_RANGE
+	{ "home_range", "site:12300,45" },	// how far the channel's site is, DMR
+	{ "home_range_fm", "down site:850,270" },	// ... and FM, with more settings in the row
+#endif
 	{ "position", "ok 6 2" },
 	{ "gps_sky", "ok 6 2 2" },
 	{ "gps_signal", "ok 6 2 3" },

@@ -3119,6 +3119,26 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 		ui_st.unread = unread;
 		dirty = true;
 	}
+#if CONFIG_CHANNEL_RANGE
+	// How far the channel's site is, once a second and at once on another channel. Not while scanning: each step
+	// would read a location to show it for a moment
+	static uint32_t range_checked;
+	static uint16_t range_channel;
+	uint16_t range_now = view->vfo || ui_st.scanning ? 0u : view->channel_number;
+	if (range_now != range_channel || now - range_checked >= 1000u) {
+		range_checked = now;
+		range_channel = range_now;
+		uint32_t m = 0;
+		uint16_t deg = 0;
+		bool on = range_now != 0u && ui_svc_channel_range(range_now, &m, &deg);
+		if (on != ui_st.ch_range || (on && (m != ui_st.ch_range_m || deg != ui_st.ch_bearing))) {
+			ui_st.ch_range = on;
+			ui_st.ch_range_m = m;
+			ui_st.ch_bearing = deg;
+			dirty = true;
+		}
+	}
+#endif
 #if CONFIG_GPS
 	// The GPS icon, once a second: fitted (a module is detected after start-up), off or on as the position service
 	// was last told (the menu, the debug link), then a fix or not (a fix counts for a minute: position.md)

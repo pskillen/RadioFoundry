@@ -1088,6 +1088,12 @@ TESTS   += codeplugTest
 codeplugTest: codeplugTest.c $(CORE)/codeplug/codeplug.c $(CORE)/codeplug/codeplug_kv.c $(CORE)/codeplug/codeplug_tag.c $(CORE)/codeplug/codeplug.h $(CORE)/codeplug/dmr_iddb.c $(CORE)/codeplug/dmr_iddb.h $(CORE)/storage/storage.c
 	$(CC) $(CFLAGS) $(FLASH_HAL) -o $@ codeplugTest.c $(CORE)/codeplug/codeplug.c $(CORE)/codeplug/codeplug_kv.c $(CORE)/codeplug/codeplug_tag.c $(CORE)/codeplug/dmr_iddb.c $(CORE)/storage/storage.c -lm
 
+# How far the channel's stored location is, on Home (core/ui/ui_svc_range.c)
+TESTS += channelRangeTest
+channelRangeTest: channelRangeTest.c $(CORE)/ui/ui_svc_range.c $(CORE)/ui/ui_svc.h $(CORE)/dmr/call/dmr_lc.c
+	$(CC) $(CFLAGS) $(FLASH_HAL) -ffunction-sections -Wl,--gc-sections -o $@ channelRangeTest.c $(CORE)/ui/ui_svc_range.c \
+		$(CORE)/dmr/call/dmr_lc.c $(FRAME) -lm
+
 # The text editor's Back: one character per press, a Chinese name by its three UTF-8 bytes (core/ui/text_edit.h)
 TESTS += textEditTest
 textEditTest: textEditTest.c $(CORE)/ui/text_edit.h
@@ -1119,13 +1125,14 @@ sqlRssiTest: sqlRssiTest.c $(CORE)/radio/sql_rssi.c $(CORE)/radio/sql_rssi.h $(C
 	$(CC) $(CFLAGS) -Wshadow -I$(ROOT)/hal -o $@ sqlRssiTest.c $(CORE)/radio/sql_rssi.c
 
 run: run-flash
-run-flash: codeplugTest codeplugNoCompactTest calCurveTest sqlRssiTest codeplugPower2Test codeplugPower3Test codeplugPower7Test codeplugPower8Test codeplugPower9Test
+run-flash: codeplugTest channelRangeTest codeplugNoCompactTest calCurveTest sqlRssiTest codeplugPower2Test codeplugPower3Test codeplugPower7Test codeplugPower8Test codeplugPower9Test
 	./codeplugPower2Test
 	./codeplugPower3Test
 	./codeplugPower7Test
 	./codeplugPower8Test
 	./codeplugPower9Test
 	./codeplugTest
+	./channelRangeTest
 	./codeplugNoCompactTest
 	./calCurveTest
 	./sqlRssiTest

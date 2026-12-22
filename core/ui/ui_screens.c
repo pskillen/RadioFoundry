@@ -1049,7 +1049,32 @@ static void home_entry_text(const ui_state_t *s, char *buf, size_t len)
 
 #if CONFIG_DMR
 static void draw_talk_dmr(const radio_view_t *v, bool label_first);
-static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s);
+static int draw_chips_dmr(const radio_view_t *v, const ui_state_t *s);
+#endif
+
+#if CONFIG_YSF || CONFIG_CHANNEL_RANGE
+// How far and which way at the right end of row y, shorter when room says so, left out when it doesn't fit. Returns the
+// pixels taken
+static int range_right(const font_t *f, int y, int room, uint32_t dist_m, uint16_t bearing, color_t c)
+{
+	char s[40], fit[40];
+	sbuf_t b;
+
+	sb_init(&b, s, sizeof s);
+	sb_str(&b, TEXT_ALT_OPEN);
+	sb_range(&b, dist_m, bearing);
+	sb_str(&b, TEXT_ALT_NEXT);
+	sb_u32(&b, dist_m < 1000u ? dist_m : (dist_m + 500u) / 1000u, 1);
+	sb_str(&b, dist_m < 1000u ? "m" TEXT_ALT_CLOSE : "km" TEXT_ALT_CLOSE);
+	if (room <= 0)
+		return 0;
+	gfx_text_fit(f, s, room, fit, sizeof fit);
+	int rw = gfx_text_width(f, fit);
+	if (rw > room || strstr(fit, GLYPH_ELLIPSIS) != NULL)
+		return 0;
+	gfx_text(f, gfx_width() - rw, y, fit, c);
+	return rw + f->w;
+}
 #endif
 
 static void draw_place(const radio_view_t *v, const ui_state_t *s)
@@ -1308,10 +1333,10 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 
 // Chips: tone, bandwidth, power, squelch. A dot marks a temporary change
 #if CONFIG_DMR_TRUNK
-static void draw_chips_t3(const radio_view_t *v);
+static int draw_chips_t3(const radio_view_t *v);
 #endif
 
-static void draw_chips(const radio_view_t *v, const ui_state_t *s)
+static int draw_chips(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;
@@ -1322,14 +1347,12 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 
 #if CONFIG_DMR_TRUNK
 	if (v->t3.sys != 0) {
-		draw_chips_t3(v);
-		return;
+		return draw_chips_t3(v);
 	}
 #endif
 #if CONFIG_DMR
 	if (v->ch.mode == RADIO_MODE_DMR) {
-		draw_chips_dmr(v, s);
-		return;
+		return draw_chips_dmr(v, s);
 	}
 #endif
 	if (v->am || v->bcast) {
@@ -1341,9 +1364,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 			sb_str(&b, "SQ");
 			sb_u32(&b, v->squelch, 1);
 			if (x + gfx_text_width(f, buf) <= w)
-				gfx_text(f, x, y, buf, ui_col.fg);
+				x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 		}
-		return;
+		return x;
 	}
 	bool pw_temp = (v->temp & RADIO_TEMP_POWER) != 0;
 	if (v->ch.mode == RADIO_MODE_P25) {
@@ -1356,9 +1379,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_str(&b, "NAC ");
 		sb_hex(&b, v->p25.rx_nac, 3);
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
-		return;
+		return x;
 	}
 #if CONFIG_M17
 	if (v->ch.mode == RADIO_MODE_M17) {
@@ -1369,8 +1392,8 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_str(&b, "CAN ");
 		sb_u32(&b, v->m17.can, 1);
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
-		return;
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
+		return x;
 	}
 #endif
 	if (v->ch.mode == RADIO_MODE_YSF) {
@@ -1383,9 +1406,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_str(&b, "RX DG ");
 		sb_u32(&b, v->ysf.rx_dgid, 2);
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
-		return;
+		return x;
 	}
 	if (v->ch.mode == RADIO_MODE_DPMR) {
 		// The same for dPMR: the power and the channel code
@@ -1397,9 +1420,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_str(&b, "CC ");
 		sb_u32(&b, v->dpmr.cc, 1);
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
-		return;
+		return x;
 	}
 	if (v->ch.mode == RADIO_MODE_NXDN) {
 		// The same for NXDN: the power, the RAN sent and the rate
@@ -1412,9 +1435,9 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		sb_u32(&b, v->nxdn.tx_ran, 1);
 		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
 		if (x + gfx_text_width(f, buf) <= w)
-			gfx_text(f, x, y, buf, ui_col.fg);
+			x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
 #endif
-		return;
+		return x;
 	}
 	sb_init(&b, buf, sizeof buf);
 	bool tone_temp = (v->temp & (RADIO_TEMP_TX_TONE | RADIO_TEMP_RX_TONE)) != 0;
@@ -1447,7 +1470,8 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 	sb_str(&b, "SQ");
 	sb_u32(&b, v->squelch, 1);
 	if (x + gfx_text_width(f, buf) <= w)
-		gfx_text(f, x, y, buf, ui_col.fg);
+		x = gfx_text(f, x, y, buf, ui_col.fg) + f->w;
+	return x;
 }
 
 // RX signal meter: segments for -120 .. -60 dBm
@@ -1989,7 +2013,7 @@ static const char *t3_state_word(const radio_view_t *v, bool *warn)
 
 // Chips on a trunked channel: the system's name, what the radio does on it, power. Slot and color code are the
 // site's, not the channel's. On the fallback channel the name and frequency rows are that channel's
-static void draw_chips_t3(const radio_view_t *v)
+static int draw_chips_t3(const radio_view_t *v)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;
@@ -2012,12 +2036,13 @@ static void draw_chips_t3(const radio_view_t *v)
 	}
 	x = gfx_text(f, x, L->chips_y, st, warn ? ui_col.warn : ui_col.fg) + f->w;
 	if (x + gfx_text_width(f, pw) <= gfx_width())
-		gfx_text(f, x, L->chips_y, pw, ui_col.fg);
+		x = gfx_text(f, x, L->chips_y, pw, ui_col.fg) + f->w;
+	return x;
 }
 #endif
 
 // Chips: timeslot, color code, repeater / direct, roaming, power, hear all
-static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s)
+static int draw_chips_dmr(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;
@@ -2061,7 +2086,8 @@ static void draw_chips_dmr(const radio_view_t *v, const ui_state_t *s)
 	if ((v->dmr.hear_all || s->hear_all) && x + gfx_text_width(f, dmon) <= gfx_width())
 		x = gfx_text(f, x, L->chips_y, dmon, ui_col.warn) + f->w;	// digital monitor (FM's is "Mon")
 	if ((s->privacy || v->dmr.privacy) && x + gfx_text_width(f, priv) <= gfx_width())
-		gfx_text(f, x, L->chips_y, priv, ui_col.priv);
+		x = gfx_text(f, x, L->chips_y, priv, ui_col.priv) + f->w;
+	return x;
 }
 
 #if CONFIG_DMR_TRUNK
@@ -2166,29 +2192,6 @@ void sb_ysf_caller(sbuf_t *b, uint8_t sub, const char *call)
 	sb_str(b, call[0] ? call : "?");
 }
 
-// How far and which way at the right end of row y, shorter when room says so, left out when it doesn't fit. Returns the
-// pixels taken
-static int ysf_range(const font_t *f, int y, int room, uint32_t dist_m, uint16_t bearing, color_t c)
-{
-	char s[40], fit[40];
-	sbuf_t b;
-
-	sb_init(&b, s, sizeof s);
-	sb_str(&b, TEXT_ALT_OPEN);
-	sb_range(&b, dist_m, bearing);
-	sb_str(&b, TEXT_ALT_NEXT);
-	sb_u32(&b, (dist_m + 500u) / 1000u, 1);
-	sb_str(&b, "km" TEXT_ALT_CLOSE);
-	if (room <= 0)
-		return 0;
-	gfx_text_fit(f, s, room, fit, sizeof fit);
-	int rw = gfx_text_width(f, fit);
-	if (rw > room || strstr(fit, GLYPH_ELLIPSIS) != NULL)
-		return 0;
-	gfx_text(f, gfx_width() - rw, y, fit, c);
-	return rw + f->w;
-}
-
 // Activity on Home, YSF idle: the last YSF call heard (ui_state_t.ysf_last), as DMR's: "DN: N1ABC 12.3 km NE" / "11s ago"
 static void draw_last_heard_ysf(const ui_state_t *s, int y)
 {
@@ -2210,7 +2213,7 @@ static void draw_last_heard_ysf(const ui_state_t *s, int y)
 		gfx_text_fit(sm, who, w, fit, sizeof fit);
 		int cx = gfx_text(sm, 0, y, fit, ui_col.fg);
 		if (s->ysf_last_range)
-			ysf_range(sm, y, w - cx - sm->w, s->ysf_last_m, s->ysf_last_bearing, ui_col.fg);
+			range_right(sm, y, w - cx - sm->w, s->ysf_last_m, s->ysf_last_bearing, ui_col.fg);
 		gfx_text_fit(sm, where, w, fit, sizeof fit);
 		gfx_text(sm, 0, y + sm->h, fit, ui_col.dim);
 		return;
@@ -2534,7 +2537,7 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 		sb_init(&b, buf, sizeof buf);
 		sb_ysf_caller(&b, c->sub, c->call);
 		if (c->range)
-			room -= ysf_range(f, y, room - gfx_text_width(f, buf) - f->w, c->dist_m, c->bearing, ui_col.rx);
+			room -= range_right(f, y, room - gfx_text_width(f, buf) - f->w, c->dist_m, c->bearing, ui_col.rx);
 		gfx_text_fit(f, buf, room, fit, sizeof fit);
 		gfx_text(f, 0, y, fit, ui_col.rx);
 		return;
@@ -2922,6 +2925,18 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
+// The channel's settings, then how far its site is in what they leave of the row
+static void draw_settings(const radio_view_t *v, const ui_state_t *s)
+{
+	int x = draw_chips(v, s);
+#if CONFIG_CHANNEL_RANGE
+	if (s->ch_range && !v->vfo)
+		range_right(ui_layout.small, ui_layout.chips_y, gfx_width() - x, s->ch_range_m, s->ch_bearing, ui_col.dim);
+#else
+	(void)x;
+#endif
+}
+
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_DUAL_WATCH
@@ -2951,7 +2966,7 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		if (top >= ui_layout.chips_y)
 			draw_talk(v, s->label_first);
 		if (top >= ui_layout.activity_y) {
-			draw_chips(v, s);
+			draw_settings(v, s);
 			if (ui_layout.sep_y >= 0)
 				gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
 		}
@@ -2963,7 +2978,7 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 	} else {
 		draw_place(v, s);
 		draw_talk(v, s->label_first);
-		draw_chips(v, s);
+		draw_settings(v, s);
 		if (ui_layout.sep_y >= 0)
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
 		draw_activity(v, s);
