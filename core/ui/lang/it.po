@@ -1258,6 +1258,21 @@ msgid "Bluetooth is still starting"
 msgstr "Bluetooth in avvio"
 
 #: core/ui/ui_bt.c
+msgctxt "BT_VALUE_RADIO"
+msgid "Radio"
+msgstr "Radio"
+
+#: core/ui/ui_bt.c
+msgctxt "BT_VALUE_BOTH"
+msgid "Both"
+msgstr "Entrambi"
+
+#: core/ui/ui_bt.c
+msgctxt "BT_VALUE_BY_PTT"
+msgid "By PTT"
+msgstr "Secondo PTT"
+
+#: core/ui/ui_bt.c
 msgctxt "BT_ROW_PAIR_DEVICE"
 msgid "Pair a device"
 msgstr "Associa dispositivo"
@@ -1308,9 +1323,14 @@ msgid "Headset volume"
 msgstr "Volume auricolare"
 
 #: core/ui/ui_bt.c
-msgctxt "BT_ROW_RADIO_SPEAKER_TOO"
-msgid "Radio speaker too"
-msgstr "Anche altop. radio"
+msgctxt "BT_ROW_SPEAKER"
+msgid "Speaker"
+msgstr "Altoparlante"
+
+#: core/ui/ui_bt.c
+msgctxt "BT_ROW_MICROPHONE"
+msgid "Microphone"
+msgstr "Microfono"
 
 #: core/ui/ui_bt.c
 msgctxt "BT_ROW_COMPUTER_LINK"

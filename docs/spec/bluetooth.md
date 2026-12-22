@@ -203,7 +203,10 @@ Each request sets a bit; a request asked again before its command goes out is se
 The audio path follows the radio: transmitting from a headset's microphone opens the link and its microphone path,
 receiving to a headset or headphones opens the link and its speaker path. Between the two the link stays open 5 s,
 so a reply right after an over doesn't wait for the link. The board routes the radio's audio to the module and
-back (`bt_port_t` route). **Radio speaker too** keeps the radio's own speaker playing with a headset linked.
+back (`bt_port_t` route). **Speaker** (Headset, Radio, Both) and
+**Microphone** (Headset, Radio, By PTT) are two separate choices: with Radio the linked headset counts as having no speaker, or
+no microphone, so the radio's own is used, whichever PTT keys. By PTT uses the
+headset's microphone when a Bluetooth PTT started the transmission and the radio's otherwise, to its end. A change takes effect at once, in a call too.
 
 ## 6. Host link (`CONFIG_BT_HOSTLINK`)
 
@@ -259,7 +262,8 @@ Settings > Connections > Bluetooth:
 | Pairing PIN | 4 or 6 digits |
 | PTT button press | Hold, or Toggles |
 | Headset mic level, Headset volume | 5 steps (`CONFIG_BT_AUDIO`) |
-| Radio speaker too | On or Off (`CONFIG_BT_AUDIO`) |
+| Speaker | Headset, Radio or Both (`CONFIG_BT_AUDIO`) |
+| Microphone | Headset, Radio or By PTT (`CONFIG_BT_AUDIO`) |
 | Computer link | On or Off (`CONFIG_BT_HOSTLINK`) |
 
 Screens: `bluetooth`, `bluetooth-found`, `bluetooth-paired`, `bluetooth-device`, `bluetooth-ask` (section 3.1). The rows that need a running module
@@ -267,7 +271,7 @@ are dimmed until one is on, with the reason in a toast. A row for something the 
 `HAL_BT_CAP_*`: a Low Energy PTT button, the name, the PIN, the levels, a serial data link) is dimmed with "Not on
 this radio", and so is a device's Computer link without a serial data link. With a serial bridge (`serial_only`) every row but
 Bluetooth and Computer link is dimmed. Pair a device says "Connect from the phone or computer", since the other device
-starts the link; the others say "Not on this radio". Settings are stored in `settings_t.bt_off` and `bt_flags`
+starts the link; the others say "Not on this radio". Settings are stored in `settings_t.bt_off`, `bt_flags` and `bt_flags2`
 ([settings-store.md](settings-store.md)).
 
 ## 8. BT01 speaker microphone (`CONFIG_BT01`)

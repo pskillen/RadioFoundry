@@ -443,11 +443,16 @@ void bt_apply(void)
 		return;
 	}
 	uint8_t f = SETTINGS_FIELD(bt_flags);
+	uint8_t f2 = SETTINGS_FIELD(bt_flags2);
+	uint8_t speaker = bt_speaker_of(f, f2);
 	hal_bt_peer_t p;
 	hal_bt_config_t c = {
 		.on = SETTINGS_FIELD(bt_off) == 0,
 		.ptt_toggle = (f & BT_FLAG_PTT_TOGGLE) != 0,
-		.local_speaker = (f & BT_FLAG_LOCAL_SPK) != 0,
+		.local_speaker = speaker == BT_SPEAKER_BOTH,
+		.radio_speaker = speaker == BT_SPEAKER_RADIO,
+		.radio_mic = bt_microphone_of(f2) == BT_MICROPHONE_RADIO,
+		.mic_by_ptt = bt_microphone_of(f2) == BT_MICROPHONE_BY_PTT,
 		.host_link = CONFIG_BT_HOSTLINK && host_link,
 		.mic_gain = bt_flag_level(f, BT_FLAG_MIC_SHIFT),
 		.spk_gain = bt_flag_level(f, BT_FLAG_SPK_SHIFT),

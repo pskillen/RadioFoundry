@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Bluetooth (docs/spec/bluetooth.md): the board's module (board.bt) and what the core keeps of it, the paired list (in
-// the codeplug settings area, CODEPLUG_KEY_BT_PEER) and the user's settings (settings_t bt_off, bt_flags). The UI uses
+// the codeplug settings area, CODEPLUG_KEY_BT_PEER) and the user's settings (settings_t bt_off, bt_flags, bt_flags2). The UI uses
 // this, never board.bt directly. The service runs on the housekeeping task (bt_tick); the UI reads from its own task,
 // the module's commands only queue (the board's key scan sends them), and the UI's changes to the paired list are a
 // storage job (storage_job_post): true once queued, false while another job waits
@@ -22,6 +22,41 @@
 #define BT_FLAG_LEVEL_MASK	0x07u
 #define BT_FLAG_PTT_TOGGLE	0x40u	// a PTT button press toggles transmit
 #define BT_FLAG_LOCAL_SPK	0x80u	// the radio's speaker plays too with a headset linked
+// settings_t bt_flags2: with a headset linked, the radio's own microphone and speaker instead of the headset's
+#define BT_FLAG2_RADIO_MIC	0x01u
+#define BT_FLAG2_RADIO_SPK	0x02u	// BT_FLAG_LOCAL_SPK then says nothing
+#define BT_FLAG2_MIC_BY_PTT	0x04u	// the microphone of whichever PTT keyed; BT_FLAG2_RADIO_MIC then says nothing
+
+// Where received audio plays with a headset linked (Settings > Connections > Bluetooth > Speaker)
+enum { BT_SPEAKER_HEADSET, BT_SPEAKER_RADIO, BT_SPEAKER_BOTH, BT_SPEAKER_COUNT };
+
+// Which microphone transmits with a headset linked (... > Microphone)
+enum { BT_MICROPHONE_HEADSET, BT_MICROPHONE_RADIO, BT_MICROPHONE_BY_PTT, BT_MICROPHONE_COUNT };
+
+static inline uint8_t bt_microphone_of(uint8_t flags2)
+{
+	return (flags2 & BT_FLAG2_MIC_BY_PTT) != 0 ? BT_MICROPHONE_BY_PTT :
+	       (flags2 & BT_FLAG2_RADIO_MIC) != 0 ? BT_MICROPHONE_RADIO : BT_MICROPHONE_HEADSET;
+}
+
+static inline uint8_t bt_microphone_set(uint8_t flags2, uint8_t mic)
+{
+	flags2 &= (uint8_t)~(BT_FLAG2_RADIO_MIC | BT_FLAG2_MIC_BY_PTT);
+	return (uint8_t)(flags2 | (mic == BT_MICROPHONE_RADIO ? BT_FLAG2_RADIO_MIC :
+				   mic == BT_MICROPHONE_BY_PTT ? BT_FLAG2_MIC_BY_PTT : 0u));
+}
+
+static inline uint8_t bt_speaker_of(uint8_t flags, uint8_t flags2)
+{
+	return (flags2 & BT_FLAG2_RADIO_SPK) != 0 ? BT_SPEAKER_RADIO :
+	       (flags & BT_FLAG_LOCAL_SPK) != 0 ? BT_SPEAKER_BOTH : BT_SPEAKER_HEADSET;
+}
+
+static inline void bt_speaker_set(uint8_t *flags, uint8_t *flags2, uint8_t speaker)
+{
+	*flags = (uint8_t)(speaker == BT_SPEAKER_BOTH ? *flags | BT_FLAG_LOCAL_SPK : *flags & ~BT_FLAG_LOCAL_SPK);
+	*flags2 = (uint8_t)(speaker == BT_SPEAKER_RADIO ? *flags2 | BT_FLAG2_RADIO_SPK : *flags2 & ~BT_FLAG2_RADIO_SPK);
+}
 
 static inline uint8_t bt_flag_level(uint8_t flags, uint8_t shift)
 {

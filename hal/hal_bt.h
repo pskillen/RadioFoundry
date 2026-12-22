@@ -88,6 +88,9 @@ typedef struct {
 	bool on;			// use the module (else ignore it; never a supply switch)
 	bool ptt_toggle;		// a PTT button press toggles transmit, else transmit while held
 	bool local_speaker;		// the radio's speaker plays too while a headset is linked
+	bool radio_speaker;		// the radio's speaker plays instead of the headset's
+	bool radio_mic;			// the radio's microphone transmits instead of the headset's, whichever PTT keys
+	bool mic_by_ptt;		// a Bluetooth PTT transmits from the headset's microphone, any other from the radio's
 	bool host_link;			// the host link may run over a serial data link (CONFIG_BT_HOSTLINK)
 	uint8_t mic_gain, spk_gain;	// 0..HAL_BT_GAIN_LEVELS - 1
 	bool has_paired;		// the paired list holds a device: a module that reconnects at start-up tries

@@ -1260,6 +1260,21 @@ msgid "Bluetooth is still starting"
 msgstr "Bluetooth仍在启动"
 
 #: core/ui/ui_bt.c
+msgctxt "BT_VALUE_RADIO"
+msgid "Radio"
+msgstr "电台"
+
+#: core/ui/ui_bt.c
+msgctxt "BT_VALUE_BOTH"
+msgid "Both"
+msgstr "两者"
+
+#: core/ui/ui_bt.c
+msgctxt "BT_VALUE_BY_PTT"
+msgid "By PTT"
+msgstr "按PTT"
+
+#: core/ui/ui_bt.c
 msgctxt "BT_ROW_PAIR_DEVICE"
 msgid "Pair a device"
 msgstr "配对设备"
@@ -1310,9 +1325,14 @@ msgid "Headset volume"
 msgstr "Headset音量"
 
 #: core/ui/ui_bt.c
-msgctxt "BT_ROW_RADIO_SPEAKER_TOO"
-msgid "Radio speaker too"
-msgstr "电台扬声器同时发声"
+msgctxt "BT_ROW_SPEAKER"
+msgid "Speaker"
+msgstr "扬声器"
+
+#: core/ui/ui_bt.c
+msgctxt "BT_ROW_MICROPHONE"
+msgid "Microphone"
+msgstr "麦克风"
 
 #: core/ui/ui_bt.c
 msgctxt "BT_ROW_COMPUTER_LINK"

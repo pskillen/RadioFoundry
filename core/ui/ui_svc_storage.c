@@ -324,8 +324,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 #if CONFIG_BT
 	case UI_SET_BT_PTT_TOGGLE:
 		return (SETTINGS_FIELD(bt_flags) & BT_FLAG_PTT_TOGGLE) != 0;
-	case UI_SET_BT_LOCAL_SPK:
-		return (SETTINGS_FIELD(bt_flags) & BT_FLAG_LOCAL_SPK) != 0;
+	case UI_SET_BT_SPEAKER:
+		return bt_speaker_of(SETTINGS_FIELD(bt_flags), SETTINGS_FIELD(bt_flags2));
+	case UI_SET_BT_MICROPHONE:
+		return bt_microphone_of(SETTINGS_FIELD(bt_flags2));
 	case UI_SET_BT_MIC_GAIN:
 		return bt_flag_level(SETTINGS_FIELD(bt_flags), BT_FLAG_MIC_SHIFT);
 	case UI_SET_BT_SPK_GAIN:
@@ -536,14 +538,18 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		return true;
 #if CONFIG_BT
 	case UI_SET_BT_PTT_TOGGLE:
-	case UI_SET_BT_LOCAL_SPK:
+	case UI_SET_BT_SPEAKER:
+	case UI_SET_BT_MICROPHONE:
 	case UI_SET_BT_MIC_GAIN:
 	case UI_SET_BT_SPK_GAIN: {
 		st = settings_begin();
 		uint8_t f = st->bt_flags;
-		if (id == UI_SET_BT_PTT_TOGGLE || id == UI_SET_BT_LOCAL_SPK) {
-			uint8_t bit = id == UI_SET_BT_PTT_TOGGLE ? BT_FLAG_PTT_TOGGLE : BT_FLAG_LOCAL_SPK;
-			f = (uint8_t)(value != 0 ? f | bit : f & ~bit);
+		if (id == UI_SET_BT_PTT_TOGGLE) {
+			f = (uint8_t)(value != 0 ? f | BT_FLAG_PTT_TOGGLE : f & ~BT_FLAG_PTT_TOGGLE);
+		} else if (id == UI_SET_BT_SPEAKER) {
+			bt_speaker_set(&f, &st->bt_flags2, (uint8_t)value);
+		} else if (id == UI_SET_BT_MICROPHONE) {
+			st->bt_flags2 = bt_microphone_set(st->bt_flags2, (uint8_t)value);
 		} else {
 			f = bt_flag_set_level(f, id == UI_SET_BT_MIC_GAIN ? BT_FLAG_MIC_SHIFT : BT_FLAG_SPK_SHIFT,
 					      (uint8_t)clamp16(value, 0, HAL_BT_GAIN_LEVELS - 1));

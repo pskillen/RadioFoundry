@@ -1037,6 +1037,7 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, bt_flags), 407 },
 		{ offsetof(settings_t, aes_mi_res), 408 },
 		{ offsetof(settings_t, air_shift_adj_hz), 412 },
+		{ offsetof(settings_t, bt_flags2), 414 },
 	};
 	CHECK(sizeof(settings_t) == 416);
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {

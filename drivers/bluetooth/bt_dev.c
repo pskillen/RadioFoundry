@@ -42,6 +42,8 @@ static volatile bool cfg_new = true;	// cfg changed since the poll took it
 #if CONFIG_BT_AUDIO
 static uint32_t audio_ms;		// the last time the radio's audio was live
 static uint8_t routed = BT_ROUTE_NONE;
+static bool keyed_by_bt;		// a Bluetooth PTT started the transmission (mic_by_ptt)
+static bool routed_local;		// the radio's speaker plays along, as the board last heard it
 #endif
 #if CONFIG_BT_HOSTLINK
 static bt_stream_t stream;
@@ -312,8 +314,9 @@ static void take_config(void)
 }
 
 #if CONFIG_BT_AUDIO
-// The hands-free path from what the radio's audio does and which linked device has a microphone or a speaker
-static void audio_tick(uint32_t now, bool on)
+// The hands-free path from what the radio's audio does and which linked device has a microphone or a speaker; ptt: a
+// Bluetooth PTT is held
+static void audio_tick(uint32_t now, bool on, bool ptt)
 {
 	bool mic = false, spk = false;
 	for (uint8_t i = 0; on && i < bt.links; i++) {
@@ -325,6 +328,13 @@ static void audio_tick(uint32_t now, bool on)
 		spk = spk || k->audio_out;
 	}
 	uint8_t radio = port->radio_audio != NULL ? port->radio_audio() : BT_RADIO_IDLE;
+	if (radio != BT_RADIO_TX) {
+		keyed_by_bt = ptt;	// the PTT that starts a transmission decides for all of it
+	}
+	// The user's choice of the radio's own: as if no linked device had one. The microphone's holds while transmitting
+	// only, so By PTT keeps the link open between overs as the headset's does
+	mic = mic && !cfg.radio_mic && (!cfg.mic_by_ptt || radio != BT_RADIO_TX || keyed_by_bt);
+	spk = spk && !cfg.radio_speaker;
 	if (radio != BT_RADIO_IDLE) {
 		audio_ms = now;
 	}
@@ -333,12 +343,15 @@ static void audio_tick(uint32_t now, bool on)
 	uint8_t path = (want & BT_AUDIO_MIC) != 0u ? BT_ROUTE_TX : (want & BT_AUDIO_SPK) != 0u ? BT_ROUTE_RX : BT_ROUTE_NONE;
 	if (CS->audio_by_module) {
 		// The module opens its audio link itself: the path follows that link, not the radio's audio
-		path = !bt.audio || !(mic || spk) ? BT_ROUTE_NONE : radio == BT_RADIO_TX ? BT_ROUTE_TX : BT_ROUTE_RX;
+		bool tx = radio == BT_RADIO_TX;
+		path = !bt.audio || !(tx ? mic : spk) ? BT_ROUTE_NONE : tx ? BT_ROUTE_TX : BT_ROUTE_RX;
 	}
-	if (path != routed && port->route != NULL) {
-		port->route(path, cfg.local_speaker);
+	bool local = cfg.local_speaker;
+	if ((path != routed || (path == BT_ROUTE_RX && local != routed_local)) && port->route != NULL) {
+		port->route(path, local);
 	}
 	routed = path;
+	routed_local = local;
 }
 #endif
 
@@ -514,7 +527,7 @@ uint8_t bt_dev_poll(uint32_t now)
 	}
 	take_config();
 #if CONFIG_BT_AUDIO
-	audio_tick(now, on);
+	audio_tick(now, on, (keys & BT_KEY_PTT) != 0u);
 #endif
 	if (q) {
 		request(now);

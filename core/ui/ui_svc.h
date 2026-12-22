@@ -553,7 +553,8 @@ typedef enum {
 	UI_SET_BLUETOOTH,	// use the Bluetooth module or ignore it, powered either way (CONFIG_BT; bt_off inverted)
 	// Settings > Connections > Bluetooth (core/bt/bt.h; settings_t bt_flags): 1 on, 0 off; the levels 0-4
 	UI_SET_BT_PTT_TOGGLE,	// a PTT button press toggles transmit, else transmit while held
-	UI_SET_BT_LOCAL_SPK,	// the radio's speaker plays too while a headset is linked
+	UI_SET_BT_SPEAKER,	// with a headset linked: BT_SPEAKER_* (bt.h)
+	UI_SET_BT_MICROPHONE,	// ... BT_MICROPHONE_*
 	UI_SET_BT_MIC_GAIN,	// a headset's microphone level
 	UI_SET_BT_SPK_GAIN,	// a headset's speaker level
 	UI_SET_BT_HOST_LINK,	// the host link over the serial link (CONFIG_BT_HOSTLINK): not stored, off at every start
