@@ -727,13 +727,14 @@ static bool hal_set_pin(const char *pin)
 	return ok;
 }
 
-static bool hal_allow(const uint8_t addr[6], uint8_t uses)
+static bool hal_allow(const uint8_t addr[6], uint8_t uses, uint8_t kind)
 {
 	if (!started) {
 		return false;
 	}
 	lock();
 	bool ok = bt_allow(&bt, addr, uses);
+	bt_kind_is(&bt, addr, kind);
 	unlock();
 	return ok;
 }

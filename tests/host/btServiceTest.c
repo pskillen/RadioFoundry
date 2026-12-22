@@ -88,8 +88,10 @@ static bool fake_scan(bool ptt) { (void)ptt; return true; }
 static bool fake_connect(const hal_bt_peer_t *p) { connected = *p; connects++; return true; }
 
 // What the core allowed each linked device: kept in the fake's list, as the driver keeps it
-static bool fake_allow(const uint8_t addr[6], uint8_t uses)
+static uint8_t allowed_kind;
+static bool fake_allow(const uint8_t addr[6], uint8_t uses, uint8_t kind)
 {
+	allowed_kind = kind;
 	for (uint8_t i = 0; i < links; i++) {
 		if (memcmp(linked[i].addr, addr, 6) == 0) {
 			linked[i].uses = uses;
@@ -440,6 +442,24 @@ static void test_unknown_kind(void)
 	bt_tick();
 }
 
+// A paired headset linked again by the module, which names no kind: the driver gets the paired list's
+static void test_relinked_kind(void)
+{
+	hal_bt_peer_t h = peer(0x60, HAL_BT_KIND_HEADSET, "Headset Y");
+	links = 0;
+	user_link_up(&h);
+	CHECK(bt_is_paired(h.addr));
+	hal_bt_peer_t h0 = peer(0x60, HAL_BT_KIND_OTHER, "");
+	links = 0;
+	allowed_kind = 0xFFu;
+	link_up(&h0);
+	CHECK(allowed_kind == HAL_BT_KIND_HEADSET && linked[0].uses == (HAL_BT_USE_AUDIO | HAL_BT_USE_PTT));
+	CHECK(ran(bt_forget(&h)));
+	now_ms += 121000u;
+	links = 0;
+	bt_tick();
+}
+
 // The user's choices for a paired device: stored, and in effect at once while it is linked
 static void test_uses(void)
 {
@@ -727,6 +747,7 @@ int main(void)
 	test_ask();
 	test_idle();
 	test_unknown_kind();
+	test_relinked_kind();
 	test_uses();
 	test_auto();
 	test_auto_mic();

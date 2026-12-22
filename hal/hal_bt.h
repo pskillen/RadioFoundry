@@ -139,8 +139,9 @@ typedef struct {
 	bool (*disconnect)(const hal_bt_peer_t *p);
 	bool (*set_name)(const char *name);
 	bool (*set_pin)(const char *pin);	// 4 or 6 digits
-	// What the linked device addr may do (HAL_BT_USE_*); a new link may do nothing until this. False: not linked
-	bool (*allow)(const uint8_t addr[6], uint8_t uses);
+	// What the linked device addr may do (HAL_BT_USE_*); a new link may do nothing until this. kind: the device's as the
+	// core knows it (hal_bt_kind_t), for a link that names none. False: not linked
+	bool (*allow)(const uint8_t addr[6], uint8_t uses, uint8_t kind);
 	// The serial data link as a byte stream (CONFIG_BT_HOSTLINK: the host link's second port); NULL none
 	const hal_stream_t *stream;
 	// Bring-up (CONFIG_BT_HOSTLINK; NULL none): send one AT line as typed (false: one still waits), and the raw log's
