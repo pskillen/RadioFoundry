@@ -62,6 +62,14 @@ int main(void)
 	gps_setup_send("", put);
 	CHECK(out_n == 0);
 
+	// "$" alone: any sentence, for a module not known by one of its own (the AT-D890UV)
+	static const gps_setup_t any[] = { { "$", "CFGMSG,0,0,1\nCFGMSG,0,3,1\n" } };
+	CHECK(find(any, 1, "$GNRMC,,V,,,,,,,,,,N*4D") == &any[0]);
+	CHECK(find(any, 1, "") == NULL);
+	out_n = 0;
+	gps_setup_send(any[0].send, put);
+	CHECK(strcmp(out, "$CFGMSG,0,0,1*06\r\n$CFGMSG,0,3,1*05\r\n") == 0);
+
 	// Every framed sentence passes our own line framing (checksum letters a module accepts)
 	out_n = 0;
 	gps_setup_send(list[0].send, put);
