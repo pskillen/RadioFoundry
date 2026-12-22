@@ -161,9 +161,10 @@ bool bt_is_paired(const uint8_t addr[6])
 }
 
 // A device on the paired list, its choices into *uses. One already there keeps its slot and its choices, and takes a
-// newer name and a known kind (one paired while unknown adds that kind's choices); written only when either changed.
+// newer name and a known kind (one paired while unknown adds that kind's choices); written only when either changed. p
+// takes the list's kind when its own is unknown.
 // A new one (add) takes p's choices in a free slot, else the first slot's. False: not on the list
-static bool remember(const hal_bt_peer_t *p, bool add, uint8_t *uses)
+static bool remember(hal_bt_peer_t *p, bool add, uint8_t *uses)
 {
 	uint8_t rec[BT_PEER_REC_MAX];
 	hal_bt_peer_t old;
@@ -185,6 +186,7 @@ static bool remember(const hal_bt_peer_t *p, bool add, uint8_t *uses)
 		if (kind || name) {
 			(void)codeplug_kv_set(key, rec, bt_peer_pack(&old, rec));	// failed: the next link tries again
 		}
+		p->kind = old.kind;
 		return true;
 	}
 	if (!add) {
@@ -262,7 +264,7 @@ static bool set_uses(const uint8_t addr[6], uint8_t uses, uint8_t flags)
 		return false;
 	}
 	if (board.bt != NULL && board.bt->allow != NULL) {
-		(void)board.bt->allow(addr, p.uses);	// in effect at once if it is linked
+		(void)board.bt->allow(addr, p.uses, p.kind);	// in effect at once if it is linked
 	}
 	return true;
 }
@@ -288,7 +290,7 @@ bool bt_ends_alone(const hal_bt_peer_t *r)
 static bool end_alone(const hal_bt_peer_t *r)
 {
 	if (board.bt != NULL && board.bt->allow != NULL) {
-		(void)board.bt->allow(r->addr, 0);
+		(void)board.bt->allow(r->addr, 0, r->kind);
 	}
 	return !bt_ends_alone(r) || bt_disconnect(r);
 }
@@ -336,7 +338,7 @@ static bool pair_answer(bool accept)
 	p.flags = bt_kind_flags(p.kind);
 	bool ok = remember(&p, true, &uses);
 	if (board.bt->allow != NULL) {
-		(void)board.bt->allow(p.addr, ok ? uses : p.uses);
+		(void)board.bt->allow(p.addr, ok ? uses : p.uses, p.kind);
 	}
 	return ok;
 }
@@ -518,7 +520,7 @@ static void policy(void)
 		if (memcmp(p.addr, zero, 6) == 0) {
 			continue;	// a data link with no address: nothing to go by, so it gets nothing
 		}
-		uint8_t uses = 0, now_uses = p.uses;
+		uint8_t uses = 0, now_uses = p.uses, now_kind = p.kind;
 		if (!is_refused(p.addr)) {
 			p.uses = bt_kind_uses(p.kind);	// taken only by a device new to the list
 			p.flags = bt_kind_flags(p.kind);
@@ -531,8 +533,8 @@ static void policy(void)
 				ask = true;
 			}
 		}
-		if (now_uses != uses && board.bt->allow != NULL) {
-			(void)board.bt->allow(p.addr, uses);
+		if ((now_uses != uses || now_kind != p.kind) && board.bt->allow != NULL) {
+			(void)board.bt->allow(p.addr, uses, p.kind);
 		}
 	}
 }

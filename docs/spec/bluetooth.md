@@ -145,7 +145,9 @@ what the menu shows and what Connect and Forget act on.
 ### 3.1 What each device may do
 
 Every linked device starts with nothing: no audio, no PTT, no host link. The core (`core/bt`) tells the driver what
-each device may do (`hal_bt_t.allow`, `HAL_BT_USE_*`), and the driver ignores the rest.
+each device may do (`hal_bt_t.allow`, `HAL_BT_USE_*`), and the driver ignores the rest. The device's kind goes along: a
+device the module links again by itself names only a profile, so the paired list tells the driver that it is a headset, a
+car kit or headphones. A speaker microphone's kind is still learned from its payloads.
 
 | Choice | Lets the device |
 |---|---|

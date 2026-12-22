@@ -193,7 +193,7 @@ static void test_at_stream(void)
 {
 	at_on();
 	feed("+CONN=0123456789AB,SPP\r\n");
-	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL));
+	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL, HAL_BT_KIND_PHONE));
 	feed("+ADATA:00,2\r\nhi");
 	uint8_t got[4];
 	CHECK(bt_dev_hal.stream->read(got, sizeof(got)) == 2u && memcmp(got, "hi", 2) == 0);
@@ -230,7 +230,7 @@ static void test_at_request_then_data(void)
 {
 	at_on();
 	feed("+CONN=0123456789AB,SPP\r\n");
-	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL));
+	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL, HAL_BT_KIND_PHONE));
 	feed("+ADATA:00,2\r\nhi");
 	settle();
 	clear();
@@ -260,7 +260,7 @@ static void test_at_lost_answer(void)
 {
 	at_on();
 	feed("+CONN=0123456789AB,SPP\r\n");
-	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL));
+	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL, HAL_BT_KIND_PHONE));
 	feed("+ADATA:00,2\r\nhi");
 	settle();
 	clear();
@@ -277,7 +277,7 @@ static void test_at_raw_then_data(void)
 {
 	at_on();
 	feed("+CONN=0123456789AB,SPP\r\n");
-	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL));
+	CHECK(bt_dev_hal.allow((const uint8_t *)"\x01\x23\x45\x67\x89\xAB", HAL_BT_USE_ALL, HAL_BT_KIND_PHONE));
 	feed("+ADATA:00,2\r\nhi");
 	settle();
 	clear();
@@ -329,11 +329,11 @@ static void test_audio_choice(void)
 		cfg.radio_mic = c[i].radio_mic;
 		bt_dev_hal.config(&cfg);
 		// Nothing for a device the user didn't allow
-		CHECK(bt_dev_hal.allow(addr, 0));
+		CHECK(bt_dev_hal.allow(addr, 0, HAL_BT_KIND_HEADSET));
 		radio_audio = BT_RADIO_RX;
 		run(50);
 		CHECK(route_path == BT_ROUTE_NONE);
-		CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO));
+		CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO, HAL_BT_KIND_HEADSET));
 		run(50);
 		CHECK(route_path == c[i].rx && (c[i].rx == BT_ROUTE_NONE || route_local == c[i].local));
 		radio_audio = BT_RADIO_TX;
@@ -348,7 +348,7 @@ static void test_audio_choice(void)
 	cfg.on = true;
 	cfg.mic_by_ptt = true;
 	bt_dev_hal.config(&cfg);
-	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO | HAL_BT_USE_PTT));
+	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO | HAL_BT_USE_PTT, HAL_BT_KIND_HEADSET));
 	radio_audio = BT_RADIO_TX;		// the radio's PTT
 	run(50);
 	CHECK(route_path == BT_ROUTE_NONE);
@@ -385,9 +385,42 @@ static void test_audio_choice(void)
 	radio_audio = BT_RADIO_IDLE;
 }
 
+static uint8_t linked_kind(void)
+{
+	hal_bt_peer_t p;
+	return bt_dev_hal.peers(HAL_BT_LINKED, 0, &p, 1) == 1u ? p.kind : 0xFFu;
+}
+
+// A paired headset the module links again by itself: no scan since the start, and the line names only its profile. Its
+// kind comes from the paired list with what it may do, so it gets the audio
+static void test_audio_relinked(void)
+{
+	static const uint8_t addr[6] = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB };
+	at_on();
+	feed("+CONN=0123456789AB,HF\r\n");
+	CHECK(linked_kind() == HAL_BT_KIND_OTHER);
+	radio_audio = BT_RADIO_RX;
+	run(50);
+	CHECK(route_path == BT_ROUTE_NONE);
+	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO, HAL_BT_KIND_HEADSET));
+	run(50);
+	CHECK(linked_kind() == HAL_BT_KIND_HEADSET && route_path == BT_ROUTE_RX);
+	radio_audio = BT_RADIO_TX;
+	run(50);
+	CHECK(route_path == BT_ROUTE_TX);
+	radio_audio = BT_RADIO_IDLE;
+	run(50);
+	// A kind known from the link stays
+	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO, HAL_BT_KIND_HEADPHONES) && linked_kind() == HAL_BT_KIND_HEADSET);
+	// A speaker mic's is not taken: its data link tells it, and the core links it whole until then
+	feed("+DISC=0123456789AB\r\n+CONN=0123456789AB,HF\r\n");
+	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO, HAL_BT_KIND_MIC) && linked_kind() == HAL_BT_KIND_OTHER);
+}
+
 int main(void)
 {
 	test_audio_choice();
+	test_audio_relinked();
 	test_at_hello();
 	test_at_mic_answer();
 	test_at_stream();

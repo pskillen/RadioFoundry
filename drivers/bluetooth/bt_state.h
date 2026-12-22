@@ -204,6 +204,18 @@ static inline bool bt_allow(bt_t *b, const uint8_t addr[6], uint8_t uses)
 	return found;
 }
 
+// The linked device addr's kind from the paired list. A device the module links again by itself names only a profile, and
+// the scan that told its class is long gone. Taken for a link of no known kind and only a kind without a data link: a
+// speaker mic's comes from its payloads (bt_mic_is), which tell that it is linked whole
+static inline void bt_kind_is(bt_t *b, const uint8_t addr[6], uint8_t kind)
+{
+	int i = bt_peer_find(b->linked, b->links, addr);
+	if (i >= 0 && b->linked[i].kind == HAL_BT_KIND_OTHER && kind < HAL_BT_KIND_COUNT && !bt_kinds[kind].data &&
+	    !bt_kinds[kind].le) {
+		b->linked[i].kind = kind;
+	}
+}
+
 // A link is up: a connection the module reported, or a data link
 static inline bool bt_linked(const bt_t *b)
 {
