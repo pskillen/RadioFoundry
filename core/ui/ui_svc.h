@@ -343,6 +343,11 @@ bool ui_svc_satellite_path(satellite_path_view_t *path);
 bool ui_svc_satellite_replace(uint8_t index, const satellite_tle_lines_t *lines);
 bool ui_svc_satellite_update_busy(void);
 #endif
+#if CONFIG_CHANNEL_RANGE
+// How far the channel's stored location is and which way, in the steps Home shows (docs/spec/position.md 8); false when
+// the channel has none, our position isn't known, or it is too far to say anything
+bool ui_svc_channel_range(uint16_t number, uint32_t *m, uint16_t *deg);
+#endif
 // The radio's GPS for the status strip: none, or one with Settings > Location > GPS off or on, however it was set
 enum { UI_GPS_POWER_NONE, UI_GPS_POWER_OFF, UI_GPS_POWER_ON };
 uint8_t ui_svc_gps_power(void);

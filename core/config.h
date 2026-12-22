@@ -469,6 +469,10 @@
 #endif
 // The GPS status screen: the satellites (NMEA GSV / GSA) on a sky plot and signal bars, the fix's quality, the grid
 // locator (core/position/nmea_sky.c, core/ui/ui_gps.c). Needs GPS
+// The distance and direction to the channel's stored location, on Home (docs/spec/position.md 8)
+#ifndef CONFIG_CHANNEL_RANGE
+#define CONFIG_CHANNEL_RANGE		CONFIG_DMR
+#endif
 #ifndef CONFIG_GPS_SKY
 #define CONFIG_GPS_SKY			CONFIG_GPS
 #endif
@@ -530,7 +534,8 @@
 // The position service (core/position): the board GPS, a host's NMEA, the fixed position. Built for the GPS and for
 // everything that reports our position (DMR GPS Info, LRRP, APRS, YSF), so each works without the others
 #ifndef CONFIG_POSITION
-#define CONFIG_POSITION			(CONFIG_GPS || CONFIG_APRS || CONFIG_DMR_LRRP || CONFIG_DMR_GPS || CONFIG_YSF)
+#define CONFIG_POSITION			(CONFIG_GPS || CONFIG_APRS || CONFIG_DMR_LRRP || CONFIG_DMR_GPS || CONFIG_YSF || \
+					 CONFIG_CHANNEL_RANGE)
 #endif
 // ... and its host source: NMEA from a computer comes in through APRS's host link and debug link command only
 #define CONFIG_POSITION_HOST		CONFIG_APRS
@@ -695,6 +700,9 @@
 #endif
 #if CONFIG_APRS && !CONFIG_APRS_AFSK && !CONFIG_DMR
 #error "CONFIG_APRS needs a backend: CONFIG_APRS_AFSK or CONFIG_DMR (APRS over DMR)"
+#endif
+#if CONFIG_CHANNEL_RANGE && !CONFIG_DMR
+#error "CONFIG_CHANNEL_RANGE needs CONFIG_DMR"
 #endif
 #if CONFIG_GPS_SKY && !CONFIG_GPS
 #error "CONFIG_GPS_SKY needs CONFIG_GPS"

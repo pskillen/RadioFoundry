@@ -48,6 +48,13 @@ static uint32_t fl_base = DEFAULT_FLASH_BASE;
 #define CH_TX		0x14u
 #define CH_MODE		0x18u
 #define CH_POWER	0x19u
+// The fixed location's six bytes, scattered over what were the vendor's unused fields: low, middle, high
+#define CH_LAT_LO	0x1Au
+#define CH_LAT_MID	0x1Cu
+#define CH_LAT_HI	0x1Du
+#define CH_LON_LO	0x1Eu
+#define CH_LON_MID	0x1Fu
+#define CH_LON_HI	0x24u
 #define CH_TOT		0x1Bu	// 15 s units, 0 = off
 #define CH_RX_TONE	0x20u
 #define CH_TX_TONE	0x22u
@@ -75,6 +82,7 @@ static uint32_t fl_base = DEFAULT_FLASH_BASE;
 #define LFLAG1_ID	0x80u	// per-channel DMR ID present
 #define LFLAG1_NO_BEEP	0x40u
 #define LFLAG1_NO_ECO	0x20u	// no power saving on this channel
+#define LFLAG1_LOCATION	0x08u	// use the fixed location (read only: the encoder keeps it and the location as read)
 #define LFLAG1_DMO	0x04u	// force direct mode
 #define LFLAG1_SFR	0x02u	// SFR set for this channel (read only, like the SFR bytes)
 #define LFLAG1_ROAM	0x01u	// roaming (read only: the encoder keeps the bit as read)
@@ -748,6 +756,26 @@ bool codeplug_openfw_decode(const uint8_t *r, channel_t *out)
 	return true;
 }
 
+// A coordinate of the fixed location: bit 23 the sign, 22-15 whole degrees, 14-0 the fraction in 1/10000 degree
+static bool location_e7(uint8_t lo, uint8_t mid, uint8_t hi, uint32_t max_deg, int32_t *e7)
+{
+	uint32_t v = (uint32_t)lo | ((uint32_t)mid << 8) | ((uint32_t)hi << 16);
+	uint32_t e4 = ((v >> 15) & 0xFFu) * 10000u + (v & 0x7FFFu);
+	if ((v & 0x7FFFu) > 9999u || e4 > max_deg * 10000u) {
+		return false;
+	}
+	*e7 = (v & 0x800000u) ? -(int32_t)(e4 * 1000u) : (int32_t)(e4 * 1000u);
+	return true;
+}
+
+bool codeplug_openfw_location(const uint8_t *r, int32_t *lat, int32_t *lon)
+{
+	// 0xFF: a writer that fills unknown bytes with it has no location either (its degrees are off the globe)
+	return (r[CH_LFLAG1] & LFLAG1_LOCATION) != 0 &&
+	       location_e7(r[CH_LAT_LO], r[CH_LAT_MID], r[CH_LAT_HI], 90u, lat) &&
+	       location_e7(r[CH_LON_LO], r[CH_LON_MID], r[CH_LON_HI], 180u, lon) && (*lat != 0 || *lon != 0);
+}
+
 // A fresh record: what a CPS writes for a channel with nothing set (7.3.3)
 static void blank_channel(uint8_t *r)
 {
@@ -816,6 +844,15 @@ static bool openfw_channel(uint16_t number, channel_t *out)
 		return false;
 	}
 	return true;
+}
+
+bool codeplug_channel_location(uint16_t number, int32_t *lat, int32_t *lon)
+{
+	uint8_t r[CH_SIZE];
+	storage_lock();
+	bool ok = source == CODEPLUG_OPENFW && is_used(number) && flash_read(channel_addr(number), r, sizeof(r));
+	storage_unlock();
+	return ok && codeplug_openfw_location(r, lat, lon);
 }
 
 uint32_t codeplug_channel_errors(void)

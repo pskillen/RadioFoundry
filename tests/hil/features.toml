@@ -346,6 +346,11 @@ requires = "GPS"
 spec = "docs/spec/ui.md"
 source = ["core/ui/ui_screens.c", "core/ui/ui_app.c"]
 
+[feature.channel_range]
+switch = "CHANNEL_RANGE"
+spec = "docs/spec/position.md"
+source = ["core/ui/ui_svc_range.c"]
+
 # The position service: built for GPS, APRS, DMR_LRRP or DMR_GPS, so it has no switch of its own
 [feature.position]
 spec = "docs/spec/position.md"

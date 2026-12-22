@@ -125,6 +125,11 @@ typedef struct {
 	uint16_t ysf_last_bearing;
 	uint32_t ysf_last_m;
 #endif
+#if CONFIG_CHANNEL_RANGE
+	bool ch_range;			// the channel's stored location: how far, which way (ui_svc_channel_range)
+	uint16_t ch_bearing;
+	uint32_t ch_range_m;
+#endif
 	uint8_t diag_first;	// first board line on the diagnostics page
 	bool locked;		// keys locked (long QUICK)
 	bool scanning;

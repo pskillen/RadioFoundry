@@ -109,6 +109,10 @@ bool codeplug_accept_take(codeplug_accept_t *store);
 uint16_t codeplug_channel_count(void);
 // false if the slot is empty or unreadable
 bool codeplug_channel(uint16_t number, channel_t *out);
+// Where the channel is (a repeater's site), 1e-7 degree, north / east positive: the record's fixed location. False when
+// the channel has none (the "use the fixed location" flag clear, 0/0, or a value off the globe) or can't be read. Not in
+// channel_t: only Home asks, and a channel_t is copied where RAM is short
+bool codeplug_channel_location(uint16_t number, int32_t *lat, int32_t *lon);
 // Reads of a used channel that failed (flash read or record decode), since start-up
 uint32_t codeplug_channel_errors(void);
 
@@ -216,6 +220,7 @@ codeplug_source_t codeplug_written(void);
 #define CODEPLUG_OPENFW_CHANNEL_SIZE	56
 bool codeplug_openfw_decode(const uint8_t *rec, channel_t *out);
 void codeplug_openfw_encode(const channel_t *ch, uint8_t *rec);
+bool codeplug_openfw_location(const uint8_t *rec, int32_t *lat, int32_t *lon);	// codeplug_channel_location's decoder
 
 #if CONFIG_DMR
 #define CODEPLUG_CONTACTS_MAX	1024

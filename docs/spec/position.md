@@ -161,11 +161,32 @@ APRS or not:
 The APRS command's SET fields for the fixed latitude and longitude, the source, "Send in DMR calls", "Send in YSF calls" and the
 ambiguity, and its NMEA operation (host half), are answered by the position service, so they work without APRS.
 
-## 8. Tests
+## 8. The distance to the channel's site
+
+With `CONFIG_CHANNEL_RANGE`, Home shows how far away the channel's stored location is and which way it lies, at the
+right end of the settings row ("12.3 km NE"). The location is the channel record's fixed location
+([open-firmware-cps.md](open-firmware-cps.md) 7.3.3), which a codeplug editor writes. The radio only reads it: a channel
+saved on the radio keeps the location as stored.
+
+| Item | Rule |
+|---|---|
+| Our position | `position_fix`: the position source setting applies, so a radio without a GPS uses the fixed position. The ambiguity setting doesn't apply, because nothing is sent |
+| Range | `dmr_gps_range`, the compass point from us to the site relative to true north |
+| Steps | 10 m under 1 km, 100 m under 100 km, then 1 km; the eight compass points. Home is redrawn only when the text changes |
+| Room | "12.3 km NE", else "12km", else nothing. The settings always come first |
+| Updated | at once on another channel, then once a second |
+| Nothing shown | no location (flag clear, 0/0, or a value off the globe), no position, 1000 km or more, the VFO, while scanning, large text, dual watch |
+
+Code: `codeplug_channel_location` reads the record, `ui_svc_channel_range` (`core/ui/ui_svc_range.c`) works out the
+range, `draw_settings` (`core/ui/ui_screens.c`) draws the text. The location isn't in `channel_t`, which is copied where
+RAM is short.
+
+## 9. Tests
 
 | Test | Checks |
 |---|---|
 | `tests/host/radioCoreTest.c` `test_position` (a build without APRS) | GPS fix to LRRP and the Position screen; UTC date retained from void RMC through a valid GGA, independent UTC when Fixed is selected; saving a current GPS fix to persistent fixed fallback and using it after the live fix ages out; "Send in DMR calls" saved with its own marker and back after a restart; GPS Info sent with it on, not with it off; the fixed position on a radio without a GPS answers LRRP and goes out in calls after a restart; source GPS excludes the fixed position; a record APRS stored before; defaults |
 | `tests/host/aprsRadioTest.c` | APRS saves its settings without changing the position's; the host NMEA path |
 | `tests/host/uiFlowTest.c` | the Settings > Location rows, the Fixed position page and its editor |
+| `tests/host/channelRangeTest.c`, `codeplugTest.c` `test_location` | the distance to the channel's site: its steps and limits, when the location is read again; the location's bytes, and that saving the channel keeps them |
 | `tests/hil/test_gps.py` (opt-in) | the position keys and settings on the radio, with and without APRS |

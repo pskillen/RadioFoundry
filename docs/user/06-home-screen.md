@@ -16,7 +16,7 @@ is OK.
 | Place | The zone name and the channel's position in the zone ("3/16"). In the VFO: "VFO" |
 | Channel | The channel number and name, as large as they fit. In the VFO: the frequency |
 | Talk target | DMR: an arrow and where **PTT** goes, a talkgroup or person, as "TG 91 World"; a name too long to fit is cut ("TG 201 Main O…") before the name is dropped. FM channel: the frequency the channel listens on, then a repeater's offset when the row has room ("147.060 MHz +600k"), with no arrow. On FM, while you hold **PTT**, and in the VFO (where the large frequency is the receive frequency), an arrow and the transmit frequency. Trunked P25 channel: what the radio is doing ([P25 trunked channels](07-channels-zones-vfo.md#p25-trunked-channels)), and "RX only", in the warning color, while it waits on a system it can't transmit on. During the reply window: a return arrow in a filled box, and a countdown. To read the talkgroup's name first ("World TG 91"), turn on **Settings > Display > Talkgroup name first**, or give a side key **TG name / number** (Settings > Keys) |
-| Chips | DMR: timeslot, color code, "Rpt" on a repeater channel, power (the signal bars show when the repeater is heard). FM: tone, bandwidth, power, squelch level |
+| Chips | DMR: timeslot, color code, "Rpt" on a repeater channel, power (the signal bars show when the repeater is heard). FM: tone, bandwidth, power, squelch level. At the right end, the distance and direction to the repeater ("12.3 km NE") when the channel has a location and the radio knows its own position. See [Distance to the repeater](#distance-to-the-repeater) |
 | Activity | Idle: the last station heard and how long ago, or "No calls heard yet". A setting the radio needs before it can transmit comes first, in the warning color ("Set: Board revision", or "Restart to apply"), with the hint row saying where to set it. Receiving or transmitting: see below |
 | Hint row | What the nearest keys do now |
 
@@ -26,6 +26,21 @@ A field changed for now (a temporary change) is drawn in a highlight color on Ho
 <img src="../ux/screens/160x120i5/home_temporary.png" width="200" alt="Home with a temporary power change">
 
 The battery percentage turns to the warning color at the low battery warning level (15 % by default) and below.
+
+## Distance to the repeater
+
+<img src="../ux/screens/160x120i5/home_range.png" width="200" alt="Home with the distance to the repeater">
+
+When a channel has a location, Home shows how far away that place is and which way to go, for example "12.3 km NE".
+The direction is relative to true north, not to the way you are facing. On a crowded row, the direction is left out or
+nothing is shown.
+
+1. Give the channel a location in your codeplug editor, turn on its **Use location** option, and write the codeplug to
+   the radio. The location cannot be set on the radio.
+2. Let the radio know where it is, with its GPS or with a fixed position in **Settings > Location**.
+
+Home shows no distance in the VFO, during a scan, in dual watch, with large text, or when the place is 1000 km away or
+more.
 
 ## Hint row messages
 

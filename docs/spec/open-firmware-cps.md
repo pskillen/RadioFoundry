@@ -451,8 +451,9 @@ assuming 500 ms steps (`codeplug.c` `GEN_HANG_UNIT_MS`, `dmr-voice.md` 7); that 
 | 0x37 | 1 | Squelch: 0 = the radio's default, 1-21 = level. Values above 21 are read as 10 |
 
 Location: each coordinate is 24 bits, assembled from its high, middle and low bytes. Bit 23 is the sign (1 = south or
-west). Bits 22-15 are whole degrees. Bits 14-0 are the fraction in 1/10000 degree (0..9999). The location is used for
-distance sorting and the like when flag 1 bit 3 is set.
+west). Bits 22-15 are whole degrees. Bits 14-0 are the fraction in 1/10000 degree (0..9999). The location
+counts when flag 1 bit 3 is set. RadioFoundry shows the distance to it on Home ([position.md](position.md) 8) and
+keeps it as read when it saves the channel.
 
 Flag 1 (offset 0x26):
 

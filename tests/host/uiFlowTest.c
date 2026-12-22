@@ -134,6 +134,14 @@ static const flow_t flows[] = {
 	{ "GPS icon: searching", "gps:search", "", "gps=2 screen=home", 0, false },
 	{ "GPS icon: fix", "gps:fix", "", "gps=3 screen=home", 0, false },
 	{ "GPS icon: setting off hollows it", "gps:fix ok 7 5", "ok wait:1100", "gps=1 focus=GPS", 1, false },
+#if CONFIG_CHANNEL_RANGE
+	// How far the channel's stored location is, in what the settings row leaves (position.md 8): gone within a second
+	// of the position or the location going, and never in the VFO, whose frequency has no site
+	{ "Channel distance", "site:12300,45", "", "shows=12.3_km_NE screen=home", 0, false },
+	{ "Channel distance: none without a location", "site:off", "", "hides=km screen=home", 0, false },
+	{ "Channel distance: goes with the position", "site:12300,45", "site:off", "hides=km screen=home", 0, false },
+	{ "Channel distance: not in the VFO", "site:12300,45", "ok 4 up ok", "hides=km screen=home", 4, false },
+#endif
 	{ "1 next channel", "", "up", "pos=4", 1, false },
 	{ "1 channel 12 by number", "", "1 2 ok", "pos=12 screen=home", 3, false },
 	// A P25 channel (the debug link's mode): named P25 in the strip; FM's tiles say why they are off

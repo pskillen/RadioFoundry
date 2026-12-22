@@ -34,6 +34,7 @@
 //   nxdnrx:<src>,<dst>[,e|p]    an NXDN call: e scrambled and muted, p scrambled and played
 //   ysfrx:<call>,<dgid>[,w|o|v|d|e] a YSF call: w VW, e our own echoed, o another DG-ID (not played), v not DN voice (not played), d a data
 //                               transmission (room data: shown, no voice)
+//   site:<m>,<bearing>          the channel's stored location is this far and this way; site:off none
 //   ysfgps:<m>,<bearing>        the YSF caller's position is known: how far, which way
 //   ysftxgps:on|nofix|off       our position in our DN calls: on with a position, on without one, off
 //   ysfend                      the YSF call heard ends
@@ -3169,6 +3170,18 @@ enum { SIM_GPS_NONE, SIM_GPS_SEARCH, SIM_GPS_FIX };
 static uint8_t sim_gps;
 static const hal_gps_t sim_gps_hal;	// every hook NULL: fitted, always on
 
+#if CONFIG_CHANNEL_RANGE
+static uint32_t sim_site_m;	// 0: no location
+static uint16_t sim_site_deg;
+bool ui_svc_channel_range(uint16_t number, uint32_t *m, uint16_t *deg)
+{
+	(void)number;
+	*m = sim_site_m;
+	*deg = sim_site_deg;
+	return sim_site_m != 0;
+}
+#endif
+
 bool ui_svc_position(ui_position_t *out)
 {
 	memset(out, 0, sizeof(*out));
@@ -3574,6 +3587,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	board.caps = maps[map].caps;
 	board.gps = NULL;
 	sim_gps = SIM_GPS_NONE;
+#if CONFIG_CHANNEL_RANGE
+	sim_site_m = 0;
+#endif
 #if CONFIG_BT
 	sim_bt_reset("none");
 #endif
@@ -5277,6 +5293,20 @@ static bool run_token(char *t, char *err, size_t len)
 		sim_bt_reset(arg);
 		ui_svc_setting_set(UI_SET_BLUETOOTH, strcmp(arg, "on") == 0 || strcmp(arg, "ask") == 0 ||
 						     strcmp(arg, "serial") == 0);
+		return true;
+	}
+#endif
+#if CONFIG_CHANNEL_RANGE
+	if (strcmp(t, "site") == 0) {
+		unsigned m = 0, deg = 0;
+		if (arg == NULL || (strcmp(arg, "off") != 0 && sscanf(arg, "%u,%u", &m, &deg) != 2)) {
+			snprintf(err, len, "bad %s", t);
+			return false;
+		}
+		sim_site_m = m;
+		sim_site_deg = (uint16_t)deg;
+		for (int i = 0; i <= 1100 / TICK_MS; i++)	// the UI asks once a second
+			step();
 		return true;
 	}
 #endif

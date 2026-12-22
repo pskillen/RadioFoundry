@@ -1193,6 +1193,42 @@ static void test_kind_contacts(void)
 	CHECK(!codeplug_kind_contact(7, 0, &c) && !codeplug_kind_contact(8, 0x7F, &c));
 }
 
+// The fixed location (open-firmware-cps.md 7.3.3): its six scattered bytes, and what is no location
+static void test_location(void)
+{
+	uint8_t r[CODEPLUG_OPENFW_CHANNEL_SIZE];
+	int32_t lat = 0, lon = 0;
+	channel_t ch;
+
+	memset(r, 0, sizeof r);
+	put_name(r, "GB3FF");
+	put_freq(&r[0x10], 430887500);
+	put_freq(&r[0x14], 438487500);
+	// 55.9500 N, 3.2000 W as a codeplug editor writes it: 0x1BA51C, 0x8187D0
+	r[0x1A] = 0x1C; r[0x1C] = 0xA5; r[0x1D] = 0x1B;
+	r[0x1E] = 0xD0; r[0x1F] = 0x87; r[0x24] = 0x81;
+	CHECK(!codeplug_openfw_location(r, &lat, &lon));	// stored, but the flag says not to use it
+	r[0x26] |= 0x08;
+	CHECK(codeplug_openfw_location(r, &lat, &lon) && lat == 559500000 && lon == -32000000);
+
+	// Saving the channel on the radio keeps it
+	CHECK(codeplug_openfw_decode(r, &ch));
+	codeplug_openfw_encode(&ch, r);
+	CHECK(codeplug_openfw_location(r, &lat, &lon) && lat == 559500000 && lon == -32000000);
+
+	r[0x1D] = 0x2D; r[0x1C] = 0x00; r[0x1A] = 0x00;		// 90 N, the last latitude
+	CHECK(codeplug_openfw_location(r, &lat, &lon) && lat == 900000000);
+	r[0x1A] = 0x01;						// past it
+	CHECK(!codeplug_openfw_location(r, &lat, &lon));
+	r[0x1D] = 0x1B; r[0x1C] = 0xA7; r[0x1A] = 0x10;		// a fraction of 10000
+	CHECK(!codeplug_openfw_location(r, &lat, &lon));
+	memset(&r[0x1A], 0, 6);
+	r[0x24] = 0;
+	CHECK(!codeplug_openfw_location(r, &lat, &lon));	// 0 / 0: none set
+	memset(r, 0xFF, sizeof r);
+	CHECK(!codeplug_openfw_location(r, &lat, &lon));	// an erased record
+}
+
 int main(void)
 {
 	image = malloc(IMAGE_SIZE);
@@ -1204,6 +1240,7 @@ int main(void)
 	test_aprs_records();
 #endif
 	test_dmr_records();
+	test_location();
 	test_contacts_each();
 	test_kind_contacts();
 	test_channel_names();
