@@ -234,6 +234,9 @@ static inline void bt_at_unlink(bt_t *b, const char *s)
 	} else {
 		int i = bt_peer_find(b->linked, b->links, a);
 		if (i >= 0) {
+			if (b->linked[i].kind == HAL_BT_KIND_MIC && bt_addr_zero(b->data_addr)) {
+				b->data_kind = HAL_BT_KIND_OTHER;	// the tunnel was this mic's: the next device isn't one
+			}
 			b->links--;
 			memmove(&b->linked[i], &b->linked[i + 1], (size_t)(b->links - (uint8_t)i) * sizeof(b->linked[0]));
 		} else {
@@ -242,6 +245,7 @@ static inline void bt_at_unlink(bt_t *b, const char *s)
 	}
 	if (b->links == 0 && bt_addr_zero(b->data_addr)) {
 		b->data_link = false;	// a tunnel with no address rides a link: none is left
+		b->data_kind = HAL_BT_KIND_OTHER;
 	}
 }
 
