@@ -417,10 +417,35 @@ static void test_audio_relinked(void)
 	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO, HAL_BT_KIND_MIC) && linked_kind() == HAL_BT_KIND_OTHER);
 }
 
+// Bluetooth goes off, or the module restarts, while the headset plays: the radio's speaker is given back at once
+static void test_audio_given_back(void)
+{
+	static const uint8_t addr[6] = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB };
+	for (unsigned restart = 0; restart < 2u; restart++) {
+		at_on();
+		feed("+CONN=0123456789AB,HF\r\n");
+		CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO, HAL_BT_KIND_HEADSET));
+		radio_audio = BT_RADIO_RX;
+		run(50);
+		CHECK(route_path == BT_ROUTE_RX);
+		if (restart != 0u) {
+			feed("+READY\r\n");
+		} else {
+			hal_bt_config_t c;
+			memset(&c, 0, sizeof(c));
+			bt_dev_hal.config(&c);
+		}
+		run(50);
+		CHECK(hal_state() != HAL_BT_ON && route_path == BT_ROUTE_NONE);
+		radio_audio = BT_RADIO_IDLE;
+	}
+}
+
 int main(void)
 {
 	test_audio_choice();
 	test_audio_relinked();
+	test_audio_given_back();
 	test_at_hello();
 	test_at_mic_answer();
 	test_at_stream();
