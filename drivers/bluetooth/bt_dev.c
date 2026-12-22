@@ -523,6 +523,9 @@ uint8_t bt_dev_poll(uint32_t now)
 	}
 #endif
 	if (!on) {
+#if CONFIG_BT_AUDIO
+		audio_tick(now, false, false);	// off or set up again: the radio's own speaker and microphone back
+#endif
 		return 0;
 	}
 	take_config();
