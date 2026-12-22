@@ -660,8 +660,9 @@ static void testHostAudio(void)
 	while (src->next(frame, src->ctx))
 		;
 	ambeVoiceHostAudio(false);
-	ncap = 0;
 	src->begin(src->ctx);
+	keyup();	// the microphone's own transmission holds its key-up blocks again
+	ncap = 0;
 	block();
 	CHECK(ncap == 1 && cap_pcm[0][11] > 1000, "the mic's gain again (%d)", cap_pcm[0][11]);
 	CHECK(cap_opts[0] == VOCODER_OPT_DEFAULT, "the mic's options again (%#x)", (unsigned)cap_opts[0]);

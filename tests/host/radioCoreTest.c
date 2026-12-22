@@ -16235,8 +16235,98 @@ static void test_detour(void)
 #endif
 #endif
 
+#if CONFIG_M17 && CONFIG_DPMR && CONFIG_NXDN
+// ---- M17 and dPMR on one radio: M17's engine runs in the memory the others leave idle (radio_lend.h). Every step
+// between the modes ends one engine before the next starts, and what the pool offers is never the running engine's ----
+#include "radio/radio_lend.h"
+
+static bool overlap(const void *a, size_t an, const void *b, size_t bn)
+{
+	return (uintptr_t)a < (uintptr_t)b + bn && (uintptr_t)b < (uintptr_t)a + an;
+}
+
+static void test_air_mode_switches(void)
+{
+	static const uint8_t steps[] = { RADIO_MODE_M17, RADIO_MODE_DPMR, RADIO_MODE_M17, RADIO_MODE_DMR, RADIO_MODE_DPMR,
+					 RADIO_MODE_DMR, RADIO_MODE_M17, RADIO_MODE_NXDN, RADIO_MODE_DPMR, RADIO_MODE_FM,
+					 RADIO_MODE_DPMR, RADIO_MODE_M17, RADIO_MODE_FM, RADIO_MODE_M17, RADIO_MODE_DPMR };
+	radio_lend_t b[RADIO_LEND_MAX];
+	radio_dpmr_stats_t ds;
+	radio_m17_stats_t ms;
+	size_t len = 0;
+
+	codec_present = true;
+	setup_codeplug_dpmr();
+	start();
+	aud.feed = true;
+	radio_req_dpmr_settings(&dpmr_default_set);
+	air_fit4800 = AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT;
+	const uint8_t *block = radio_air_engine_mem(&len);
+	CHECK(block != NULL && len >= sizeof(dpmr_engine_t));
+	req(RREQ_VFO, 1);
+	req(RREQ_VFO_SET, DPMR_TEST_HZ);
+	radio_m17_stats(&ms);
+	uint32_t m17_fails = ms.begin_fails;
+	for (unsigned i = 0; i < sizeof steps; i++) {
+		uint8_t m = steps[i];
+		bool shared = m == RADIO_MODE_DPMR || m == RADIO_MODE_NXDN, air = shared || m == RADIO_MODE_M17;
+
+		req(RREQ_MODE, m);
+		run(100);
+		CHECK(sm.view.ch.mode == m);
+		CHECK(radio_m17_running() == (m == RADIO_MODE_M17) && radio_dpmr_running() == (m == RADIO_MODE_DPMR) &&
+		      radio_nxdn_running() == (m == RADIO_MODE_NXDN) && sm.dmr_running == (m == RADIO_MODE_DMR));
+		uint8_t n = radio_lend_gather(b), hits = 0;
+		for (uint8_t k = 0; k < n; k++)
+			hits += overlap(b[k].p, b[k].len, block, len);
+		CHECK(shared ? hits == 0 : hits == 1);
+		// A board that shifts an air carrier does it for a key-up in the digital mode with a session open
+		// (hal_radio_t.air_tx_shift): dPMR's and M17's as NXDN's, never DMR's or FM's
+		if (m == RADIO_MODE_M17)
+			debuglink_radio_feature_op(DL_OP_M17, (const uint8_t[]){ 2 }, 1);
+		else
+			req(RREQ_PTT, 1);
+		run(300);
+		CHECK(sm.view.state == RS_TX);
+		CHECK((hw_mode == RADIO_MODE_DMR && fair[0].open) == air);
+		if (m == RADIO_MODE_M17)
+			debuglink_radio_feature_op(DL_OP_M17, (const uint8_t[]){ 3 }, 1);
+		else
+			req(RREQ_PTT, 0);
+		run(1500);
+		CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+	}
+	radio_dpmr_stats(&ds);
+	radio_m17_stats(&ms);
+	CHECK(ds.begins >= 5 && ds.begin_fails == 0 && ms.begin_fails == m17_fails);
+	// dPMR in the memory M17 had a moment ago: a call out and one in
+	req(RREQ_MODE, RADIO_MODE_M17);
+	req(RREQ_MODE, RADIO_MODE_DPMR);
+	dfar_begin(dpmr_cc_auto(DPMR_TEST_HZ, false), false, DPMR_ISF_ID(1), DPMR_ISF_ID(1));
+	run(100);
+	req(RREQ_PTT, 1);
+	run(800);
+	CHECK(dfar_heard.starts == 1 && dfar_heard.voice > 0);
+	req(RREQ_PTT, 0);
+	run(800);
+	dfar_key();
+	run(800);
+	CHECK(sm.view.state == RS_RX && (sm.view.dpmr.flags & RADIO_DPMR_PLAYED));
+	dfar_unkey();
+	dfar_stop();
+	req(RREQ_MODE, RADIO_MODE_FM);
+	run(50);
+	CHECK(!radio_m17_running() && !radio_dpmr_running());
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_M17 && CONFIG_DPMR && CONFIG_NXDN
+	test_air_mode_switches();
+	printf("# radioCoreTestDpmrM17: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
+	return failures != 0;
+#endif
 #if FAKE_MODEM_VOICE
 	test_modem_voice();
 #if CONFIG_NXDN

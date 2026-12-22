@@ -57,6 +57,9 @@ uint8_t radio_lend_gather(radio_lend_t out[RADIO_LEND_MAX])
 		take(got, &n, p, len);
 	}
 #if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
+#if CONFIG_NXDN || CONFIG_YSF
+	if (!radio_air_engine_running())	// theirs is P25's own block
+#endif
 	{
 		size_t len = 0;
 		void *p = radio_p25_idle_mem(&len);

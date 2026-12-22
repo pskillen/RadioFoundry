@@ -5,6 +5,31 @@
 #if CONFIG_NXDN || CONFIG_YSF	// the whole file
 #include "board.h"
 #include "radio/radio_air.h"
+#if CONFIG_NXDN
+#include "radio/radio_nxdn.h"
+#endif
+#if CONFIG_YSF
+#include "radio/radio_ysf.h"
+#endif
+#if CONFIG_DPMR
+#include "radio/radio_dpmr.h"
+#endif
+
+bool radio_air_engine_running(void)
+{
+	bool on = false;
+#if CONFIG_NXDN
+	on = radio_nxdn_running();
+#endif
+#if CONFIG_YSF
+	on = on || radio_ysf_running();
+#endif
+#if CONFIG_DPMR
+	on = on || radio_dpmr_running();
+#endif
+	return on;
+}
+
 #if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
 #include "radio/radio_p25.h"
 
@@ -22,15 +47,12 @@ void *radio_air_idle_mem(size_t *len)
 #else
 #if CONFIG_NXDN
 #include "nxdn/nxdn_engine.h"
-#include "radio/radio_nxdn.h"
 #endif
 #if CONFIG_YSF
 #include "ysf/ysf_engine.h"
-#include "radio/radio_ysf.h"
 #endif
 #if CONFIG_DPMR
 #include "dpmr/dpmr_engine.h"
-#include "radio/radio_dpmr.h"
 #endif
 
 // One block for whichever of them runs, 8-aligned as their users check (a uint64_t member is 4-aligned on some
@@ -61,24 +83,10 @@ void *radio_air_engine_mem(size_t *len)
 
 void *radio_air_idle_mem(size_t *len)
 {
-#if CONFIG_NXDN
-	if (radio_nxdn_running()) {
+	if (radio_air_engine_running()) {
 		*len = 0;
 		return NULL;
 	}
-#endif
-#if CONFIG_YSF
-	if (radio_ysf_running()) {
-		*len = 0;
-		return NULL;
-	}
-#endif
-#if CONFIG_DPMR
-	if (radio_dpmr_running()) {
-		*len = 0;
-		return NULL;
-	}
-#endif
 	*len = sizeof mem;
 	return &mem;
 }

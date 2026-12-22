@@ -700,6 +700,26 @@ radioCoreTestM17: $(RCM17) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
 		-DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DHAL_VOCODER_LEND_BYTES=0x1C00 -DCONFIG_RADIO_DETOUR=1 -o $@ $(RCM17) -lm
 
+# Every air mode on one tap: its session is what a board with a soft modem offset shifts for (air_shift.h)
+TESTS   += airTapModesTest
+ATMODES := $(sort $(CORE)/air/air_tap.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_framer.c \
+           $(P25) $(NXDN) $(DPMR) $(M17ENG) $(FEC))
+airTapModesTest: airTapModesTest.c $(ATMODES) $(wildcard $(CORE)/air/*.h) $(CORE)/radio/air_shift.h $(ROOT)/hal/hal_baseband.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_DPMR=1 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 \
+		-o $@ airTapModesTest.c $(ATMODES) -lm
+
+# M17, dPMR and NXDN beside P25: the modes in turn on one radio, and the memory M17's engine borrows (radio_lend.h).
+# On P25's own block, and on a platform whose vocoder lends (HAL_VOCODER_LEND_BYTES)
+TESTS   += radioCoreTestDpmrM17 radioCoreTestDpmrM17Lend
+RCDPM17 := $(sort $(RCP25NX) $(RCDPMR) $(RCM17))
+RCDPM17_FLAGS := $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 -DCONFIG_P25=1 \
+	-DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_DPMR=1 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DCONFIG_AIR_RAW=1
+RCDPM17_H := $(RCDPMRH) $(wildcard $(CORE)/m17/*.h) $(wildcard $(CORE)/p25/*.h)
+radioCoreTestDpmrM17: $(RCDPM17) $(RCDPM17_H)
+	$(CC) $(CFLAGS) $(RCDPM17_FLAGS) -Wno-unused-function -o $@ $(RCDPM17) -lm
+radioCoreTestDpmrM17Lend: $(RCDPM17) $(RCDPM17_H)
+	$(CC) $(CFLAGS) $(RCDPM17_FLAGS) -DHAL_VOCODER_LEND_BYTES=0x1C00 -Wno-unused-function -o $@ $(RCDPM17) -lm
+
 TESTS   += m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic
 M17_CODEC_HEADERS := $(patsubst -I%,%,$(call TP_INCLUDES,-I$(ROOT)/third_party/c2fx/include))
 m17LendTestDecoder4504: M17_LEND_FLAGS = -DC2FX_NO_ENCODER
@@ -958,7 +978,7 @@ run-m17-lend: m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic
 	./m17LendTestEncoder5392
 	./m17LendTestStatic
 
-run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestDpmr radioCoreTestDpmrModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestDpmr radioCoreTestDpmrModemVoice radioCoreTestDpmrM17 radioCoreTestDpmrM17Lend airTapModesTest radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest powerSwitchTest powerKeyTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs \
           radioCoreTestM17 m17MessageRadioTest m17MessageDebugTest m17MessageDebugTestNoPacket thermalTest
 	./aprsRadioTest
@@ -972,6 +992,9 @@ run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreT
 	./radioCoreTestNxdnModemVoice
 	./radioCoreTestDpmr
 	./radioCoreTestDpmrModemVoice
+	./airTapModesTest
+	./radioCoreTestDpmrM17
+	./radioCoreTestDpmrM17Lend
 	./radioCoreTestP25Nxdn
 	./radioCoreTestAir
 	./radioCoreTestAirModemVoice
