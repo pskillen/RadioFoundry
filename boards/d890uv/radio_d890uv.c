@@ -59,8 +59,8 @@
 #endif
 #if CONFIG_AM_RX
 #include "am_plan.h"
-#include "spk_amp.h"
 #endif
+#include "spk_amp.h"
 #if CONFIG_DEBUGLINK
 #include "debuglink/dl_fmt.h"
 #endif
