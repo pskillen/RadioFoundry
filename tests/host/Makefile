@@ -197,6 +197,13 @@ TESTS   += m17BertTest
 m17BertTest: m17BertTest.c $(CORE)/m17/m17_bert.c $(wildcard $(CORE)/m17/*.h)
 	$(CC) $(CFLAGS) -DCONFIG_M17=1 -Wshadow -o $@ m17BertTest.c $(CORE)/m17/m17_bert.c
 
+# M17 through the soft modem's transmitter on a modeled 24 kHz tap: the fit, the outer symbols and the pulse
+TESTS   += m17TapTxTest
+m17TapTxTest: m17TapTxTest.c $(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_softmodem.c $(M17ENG) $(wildcard $(CORE)/m17/*.h) \
+              $(CORE)/air/air_softmodem.h $(CORE)/dsp/fxp.h $(ROOT)/hal/hal_baseband.h
+	$(CC) $(CFLAGS) -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -I$(ROOT)/hal -Wshadow -o $@ m17TapTxTest.c \
+		$(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_softmodem.c $(M17ENG) -lm
+
 # M17 engine: sync confirmation, a call rebuilt from the LICH, and a transmission (core/m17)
 M17ENG  := $(M17FEC) $(CORE)/m17/m17_air.c $(CORE)/m17/m17_rx.c $(CORE)/m17/m17_engine.c \
 	$(CORE)/m17/m17_bert.c $(CORE)/m17/m17_packet.c $(CORE)/air/air_framer.c
@@ -512,6 +519,7 @@ run: $(TESTS)
 	./m17FrameTest
 	./m17BertTest
 	./m17EngineTest
+	./m17TapTxTest
 	./m17PacketRxTest
 	./airRxWorkTest
 	./m17RadioTest
