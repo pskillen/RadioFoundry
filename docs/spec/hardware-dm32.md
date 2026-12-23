@@ -1240,6 +1240,19 @@ section, one with these words decoded 38 calls to its 42 and 7074 voice frames t
 RadioFoundry test radio. The 0x7E word is for transmit, and set-up A takes it too (8.2). A transmission keeps
 0x43 = 0x3048, and the session's word returns with receive.
 
+**M17 sessions.** An M17 session takes the same words. What that changes against M17's bench checks, which were made
+with the DMR words of that time (0x7E = 0xB03F, 0x43 = 0x3048 on set-up B, DAC C = 0x06E2) and the set-up A inverse on
+the receive copy:
+
+| | Set-up A | Set-up B |
+|---|---|---|
+| Transmit | nothing: 0x7E is 0xB03F in a session, as then, and M17 stays on the physical layer | nothing, as set-up A |
+| Receive, RF chip | nothing | the filter, AF level, gain, noise thresholds and AFC of the table above |
+| Receive, AF bias (DAC C) | 0x0728 on UHF, 0x06E2 on VHF | nothing (0x06E2) |
+| Receive copy | nothing | flat, without the inverse (below) |
+
+M17 receive has not been checked on a radio since.
+
 **Receive copy, set-up B.** The response of set-up B's receive copy ([modem-hrc7000.md](modem-hrc7000.md) 10.1), which P25
 and NXDN receive from, isn't measured. RadioFoundry takes it as flat: the inverse it applies on set-up A was measured
 there. `make BOARD=dm32 DM32_RF_B_COPY_EQ=1` applies that inverse to set-up B too, for comparing the two. One comparison

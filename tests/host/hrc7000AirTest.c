@@ -925,6 +925,28 @@ static const hal_baseband_t *pcm_path(const air_profile_t *p)
 	return &path;
 }
 
+// M17's pulse and level were measured on the physical layer: its profile (core/m17/m17_air.c) must not take the sample
+// path, even on a board that offers one for every profile
+static void test_pcm_not_m17(void)
+{
+	setup();
+	prof.shape = AIR_SHAPE_RRC;
+	prof.shape_param = 50;
+	prof.shaper = 0;
+	prof.sym_rate = 4800;
+	prof.dev_outer_hz = 2400;
+	uint32_t fit = hrc7000_air_tx_fit(&prof);
+	CHECK((fit & AIR_FIT_TX) != 0 && (fit & AIR_FIT_SHAPE_APPROX) != 0);
+	CHECK(hrc7000_air_open(A, &prof, fit, on_event, NULL));
+	air_tx_chunk_t first = chunk(0, 144, 0);
+	CHECK(hrc7000_air_tx_queue(A, &first));
+	CHECK(hrc7000_air_tx_begin(A) && !A->pcm_on);
+	CHECK(REG(C7_WORK_MODE) == C7_WORK_MODE_PHY && REG(C7_FM_PTT) == 0);
+	CHECK(REG(C7_RF_MOD_BIAS) != DMR_MOD_BIAS);	// scaled to the profile's deviation
+	hrc7000_air_close(A, true);
+	CHECK(dmr_set_up());
+}
+
 static void test_pcm(void)
 {
 	// Poll just before the start time is recorded. The old time belongs to a previous session.
@@ -979,6 +1001,7 @@ static void test_pcm(void)
 				CHECK((int16_t)(p[2*k] << 8 | p[2*k+1]) == wave[played]);
 		}
 		CHECK(played > needed && count_ev(AIR_EV_TX_STARTED) == 1 && count_ev(AIR_EV_TX_DONE) == 1);
+		CHECK(evs[nevs - 1].kind == AIR_EV_TX_DONE && evs[nevs - 1].arg == AIR_TX_END_DRAINED);
 		CHECK(!A->st.stalls && !A->st.tx_underruns && !rf_state && rf_on == 1 && rf_off == 1);
 		hrc7000_air_close(A, true);
 		CHECK(dmr_set_up() && REG(C7_RF_MOD_BIAS) == DMR_MOD_BIAS && REG(C7_FM_PTT) == 0);
@@ -1109,6 +1132,7 @@ static void test_pcm_late(void)
 int main(void)
 {
 #if HRC7000_AIR_PCM
+	test_pcm_not_m17();
 	test_pcm();
 	test_pcm_late();
 	printf("hrc7000AirPcmTest: %d checks, %d failures\n", checks, failures);

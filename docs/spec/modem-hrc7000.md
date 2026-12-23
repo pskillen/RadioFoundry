@@ -1217,7 +1217,8 @@ The chip's DMR pulse is not the pulse of P25 or NXDN, and at 2400 symbols/s it s
 modulation bytes corrects the level only: the interference between neighboring symbols stays, and the outer deviation
 comes out differently for each mode. A board with a measured sample path (`BOARD_AIR_PCM_TX`, `hrc_dmr_board_t.tx_path`)
 sends P25 and NXDN as samples through the FM modulator instead. Everything else keeps the path of 10.2: DMR the slot
-engine, YSF the physical layer, whose pulse is its own, and any profile the board gives no path for.
+engine, YSF the physical layer, whose pulse is its own, M17 the physical layer, where its level was measured, and any
+profile the board gives no path for.
 
 | Step | What happens |
 |---|---|
