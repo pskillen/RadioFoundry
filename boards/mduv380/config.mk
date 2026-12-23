@@ -11,10 +11,11 @@ CONFIG_APRS_IGATE ?= n
 # the maximal image keeps it
 CONFIG_M17_CONTACTS ?= n
 BOARD_DEFAULT_OFF += M17_CONTACTS	# Off by default on this radio (with M17 on) for lack of flash and RAM: M17 stations in the contact list and the Talk to picker built on them. M17 itself stays. Turn it on in a custom build if you need it.
-# The over-temperature monitor (2.2 KB) is out of the default and the maximal image for lack of flash. It came with the
-# 144 MHz clock profile, which this radio doesn't run: it stays at 72 MHz
-CONFIG_THERMAL ?= n
-BOARD_DEFAULT_OFF += THERMAL	# Off by default on this radio for lack of flash: the warning when the processor runs hot, and the switch-off when it gets hotter still. Turn it on in a custom build and leave something else out.
+# The over-temperature monitor (2.2 KB) follows the clock: out of the 72 MHz images, the default and the maximal one, for
+# lack of flash, and in a 144 MHz build, where the processor runs hotter. That build needs something else left out
+# (docs/spec/hardware-mduv380.md 2). Recursive: STM32_SYSCLK_MHZ gets its default later (platform/stm32f4/platform.mk)
+CONFIG_THERMAL ?= $(if $(filter 144,$(STM32_SYSCLK_MHZ)),y,n)
+BOARD_DEFAULT_OFF += THERMAL	# Off by default on this radio for lack of flash (a build with the 144 MHz clock has it on): the warning when the processor runs hot, and the switch-off when it gets hotter still. Turn it on in a custom build and leave something else out.
 # SNMP (about 7 KB), rig control over the network (rigctld, about 4 KB) and the split duplex repeater (about 18 KB) are
 # off by default: since P25 trunking and Phase 2 came in, the app region holds YSF, the soft modem's receive options and
 # the single frequency repeater only without them. Web control stays. A build that wants one turns it on and makes room
