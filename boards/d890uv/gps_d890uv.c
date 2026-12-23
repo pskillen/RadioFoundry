@@ -11,9 +11,9 @@
 #if CONFIG_GPS	// off: the driver and its interrupt handler are left out, and the radio has no GPS
 
 // GGA and RMC (what the position source reads), GSA and GSV too for the GPS status screen. In the two protocols the
-// module may speak, each ignoring the other's: CFGMSG,class 0 (NMEA),sentence,on (Unicore: GGA 0, GSA 2, GSV 3, RMC 4;
-// its satellite systems stay as they are, since setting them restarts the module), and CASIC's PCAS, with one fix a
-// second and GPS alone
+// module may speak (it refuses the one it doesn't know): CFGMSG,class 0 (NMEA),sentence,on (Unicore: GGA 0, GSA 2,
+// GSV 3, RMC 4; its satellite systems stay as they are, since setting them restarts the module), and CASIC's PCAS,
+// with one fix a second and GPS alone
 #if CONFIG_GPS_SKY
 #define CFGMSG	"CFGMSG,0,0,1\nCFGMSG,0,2,1\nCFGMSG,0,3,1\nCFGMSG,0,4,1\n"
 #define PCAS03	"PCAS03,1,0,1,1,1,0,0,0\n"
