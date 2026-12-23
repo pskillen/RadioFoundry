@@ -65,6 +65,9 @@ page says which mode started.
 
 RadioFoundry's clock profiles (72 MHz by default, 144 MHz with `STM32_SYSCLK_MHZ=144`, untested on this radio) and
 the debug link's `board.*` clock keys are the UV380 family's, as in [hardware-dm1701.md](hardware-dm1701.md) 1.2.1.
+A 144 MHz build has the over-temperature monitor, which this radio's 72 MHz images leave out for lack of flash
+(`boards/mduv380/config.mk`). The default features don't fit beside it, so the build leaves something else out, for
+example P25 Phase 2: `make BOARD=mduv380 STM32_SYSCLK_MHZ=144 CONFIG_P25_PHASE2=n`.
 
 The vendor clock library assumes a 12 MHz crystal (SYSCLK 108 MHz, APB2 108 MHz, APB1 54 MHz); the real clocks are the
 72 / 72 / 36 MHz above. Only the I2C setup (it asks for 100 kHz, which comes out near 66.7 kHz on the real APB1) and

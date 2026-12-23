@@ -455,10 +455,11 @@ build it in and make room without YSF or without Spanish (about 29 KB), then ins
 
 ```
 make BOARD=mduv380 CONFIG_HOTSPOT_SPLIT=y CONFIG_YSF=n
-make BOARD=mduv380 CONFIG_SNMP=y CONFIG_NET_RIGCTL=y CONFIG_HOTSPOT_SPLIT=y CONFIG_LANG_ES=n
+make BOARD=mduv380 CONFIG_SNMP=y CONFIG_NET_RIGCTL=y CONFIG_HOTSPOT_SPLIT=y CONFIG_LANG_ES=n CONFIG_P25_PHASE2=n
 ```
 
-Everything else in the default image stays, including YSF, P25, NXDN and the IP gateway's other services.
+The second command builds all three, so it also leaves out P25 Phase 2. Everything else in the default image stays in
+both, including P25 conventional and Phase 1 trunking, NXDN and the IP gateway's other services.
 
 ### What the MD-UV380 lacks
 
