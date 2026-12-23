@@ -557,10 +557,12 @@ burst's last symbol from the modem's `rf_tx_lead`. So a board whose switch must 
 about 0.5 ms longer than that point and waits: the task can wake up to 0.42 ms after the interrupt.
 A TX-off sequence that puts the receiver back on can ask whether the transmission listens between its bursts
 (`hrc_dmr_tx_listening`, the slot engine's `tx_listen`); when it doesn't, the engine ignores what the radio hears
-while it sends, and the board may keep its receive path off to the transmission's end. The end is the engine's, not the
-keying's: a simplex hotspot or a repeater role stays keyed between transmissions. The last burst's TX off can run before
-or after the engine goes idle (`hrc_dmr_tx_active`), so the glue also calls the board's optional `tx_done`
-(`hrc_dmr_board_t`) for the engine's TX_DONE event, before the stack gets it.
+while it sends, and the board may keep its receive path off between the bursts. It must be on again from the last
+burst's TX off: a direct answer can start then, while the engine drains for another slot (5.2a). The sequence asks
+`hrc_dmr_tx_last_out`, which is true when no burst is left to send. A simplex hotspot stays keyed between its
+transmissions, so the end of the keying is no substitute. An abort or a stall can end the transmission after that TX
+off, so the glue also calls the board's optional `tx_done` (`hrc_dmr_board_t`) for the engine's TX_DONE event, before
+the stack gets it. A split outbound (below) or an air interface transmission keys once, so its TX off is its end.
 
 A split duplex hotspot's base-station outbound (`hrc7000_bs.c`) is continuous: the task runs the TX-on sequence at its
 first RF TX interrupt and the TX-off sequence at once when it stops, with no hold and no RF RX interrupt ending it.
@@ -715,7 +717,8 @@ terminator (a MOTOTRBO portable's link ACK to confirmed data), and a receive set
 synthesizer, receive) misses it. The radio core ends a DMR transmission through `hal_radio_t.dmr_tx_end`, which the
 glue implements (`hrc_dmr_tx_end`): when the last burst's switch put the RF back to receive, the board's `tx_end`
 (`hrc_dmr_board_t`) ends the transmission and leaves the RF as it is if it is on the last `rx()` settings (frequency,
-trim, awake). Otherwise, and on a board without `tx_end`, the core calls `tx_off()` (`gotchas.md` 3.14).
+trim, awake). A register the board changes for its bursts has to be back by the last burst's TX off, not set up at this
+end. Otherwise, and on a board without `tx_end`, the core calls `tx_off()` (`gotchas.md` 3.14).
 
 On the SDR bench (an MS simulator answering a confirmed packet with MS sync, 4-6 sends per case):
 

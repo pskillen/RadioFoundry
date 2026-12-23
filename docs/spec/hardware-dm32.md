@@ -729,7 +729,8 @@ squelch and CTCSS decode chatter. With the AFC off the harmonics stay at the bar
 | State register 0x30 | 0x0000 idle; 0xBFF1 RX on; 0xC1FE TX on. Always go through idle between RX and TX |
 | Bandwidth 0x43 | 0x3028 = 25 kHz FM; 0x4008 = 12.5 kHz FM; **0x4048 = DMR** (12.5 kHz with bit 6 set) |
 | FM TX extra writes | 0x3F = 0000, 0x40 = 34EA, 0x37 = 1D0F before switching to TX (analog only); then 0x24 = 0000 (its receive value back at the next switch to RX) and, with a valid calibration, 0x40 = 0x3400 \| the band's TX deviation byte (calibration +0x1C UHF / +0xAB VHF, the `BF_ROW_REG40` row). 0x50 = 3B18 after the switch to TX, BB18 when the transmission ends |
-| DMR TX extra writes (set-up A) | at key-up, as the radio's own firmware writes them at digital PTT: 0x50 = BB18 (TX audio muted; no burst unmutes it, 8.10), 0x40 = 0x3480 + the band's calibration byte (the `BF_ROW_REG40` row; `fd6818_dmr_tx_cal`). Without calibration 0x40 keeps its band word. Before, DMR transmitted on the RX band word (39F0 at 438 MHz). On a split channel the burst's retune writes the band word, so the burst switch writes the TX word again after it. The next receive set-up retunes in full, which puts the band word back. The base differs from FM's 0x3400; both add the same byte |
+| DMR TX extra writes (set-up A) | the words the radio's own firmware writes at digital PTT: 0x50 = BB18 at key-up (TX audio muted; no burst unmutes it, 8.10), and 0x40 = 0x3480 + the band's calibration byte (the `BF_ROW_REG40` row; `fd6818_dmr_tx_cal`). Without calibration 0x40 keeps its band word. The base differs from FM's 0x3400; both add the same byte. P25 and NXDN transmit through the same key-up and burst switch, so both words apply there too (17.3) |
+| 0x40 through a DMR transmission (set-up A) | RadioFoundry receives on the band word and transmits on the TX word. Key-up leaves the band word, as a hotspot keys to listen. The first burst writes the TX word before its switch to TX, once when the transmission doesn't listen between its bursts. The band word goes back, with one write and no retune, before the switch to RX of each burst after which the LNA comes on (8.5), so the end of a transmission needs no receive set-up ([gotchas](gotchas/03-tx-rx-pa.md) 3.14). When the end is only known after that switch (an abort, a stall), the band word is written then and the chip switched to RX again: a register change acts at the next state entry (gotchas 3.17). On a split channel every retune writes the band word, and each burst writes the TX word after it. Checked on the host only (`receiveControlTest`) |
 
 Band select by frequency (f in 10 Hz units; first matching row wins):
 
@@ -793,10 +794,12 @@ listen (`radio_sm.c`, hotspot_arm); with C1FE and the LNAs off at key-up, the ra
 burst. Found on a board with the same chips (measured there); DMR TX off air still passes on the DM-32UV with the change (measured).
 After a burst the LNA comes back on only when the transmission listens between its bursts (the modem's `tx_listen`: an
 SFR's inbound slot, a repeater's outbound; `hrc_dmr_tx_listening`). Otherwise it stays off to the transmission's end,
-as in the radio's own firmware. It comes on again at that end however the transmission ends, even though the radio stays
-keyed: a simplex hotspot is keyed between its transmissions, so no receive set-up follows to turn it on. The last burst's
-TX off turns it on when the slot engine is idle by then, else the board's `tx_done` does (`hrc_dmr_board_t`). Checked on
-the host only (`receiveControlTest`), not on a radio. Switched on and off at every burst, its supply step came inside
+as in the radio's own firmware. It comes on again however the transmission ends, even though the radio stays keyed: a
+simplex hotspot is keyed between its transmissions, so no receive set-up follows to turn it on. The last burst's TX off
+turns it on (`hrc_dmr_tx_last_out`), about 25 ms before the slot engine ends the transmission, because a direct answer
+can come in that slot ([modem-hrc7000.md](modem-hrc7000.md) 5.2a). The board's `tx_done` (`hrc_dmr_board_t`) turns it on
+at an end that isn't known at the TX off: an abort or a stall. Checked on
+the host only (`receiveControlTest`, `hrc7000DmrTest`), not on a radio. Switched on and off at every burst, its supply step came inside
 every burst's start, where the transmitted carrier wandered by about ±400 Hz for 2-17 ms.
 
 Split channels (RX and TX frequencies differ: a repeater or a duplex hotspot) have one synthesizer for both. RadioFoundry keeps
@@ -842,7 +845,7 @@ were taken with the earlier form, whose knee was in drive counts × ms.
 | FD6818 to TX on a split channel (the synthesizer to the TX frequency first) | 2.95 ms | LNA off, idle, frequency words, TX: 1.1-1.4 ms, so before the boost |
 | Boost, a step too slow for the window | 1.5 ms | DAC B = the lowest drive that brings the step up in the window, at most 1.2 × top |
 | Drive, a step fast enough by itself | knee × (top − dead) / (d − dead) + slope, at most 1.5 ms | DAC B = d |
-| FD6818 to TX on a simplex channel | 1.2 ms | LNA off, idle, TX: two state writes, 0.1 ms; after the inbound burst before ours |
+| FD6818 to TX on a simplex channel | 1.2 ms | LNA off, idle, TX: two state writes, 0.1 ms (0.15 ms with 0x40's TX word before them, 8.3); after the inbound burst before ours |
 | PA select high | 0.9 ms | |
 | Drive after a boost | 0.4 ms | DAC B = d |
 
@@ -1184,9 +1187,9 @@ and 0x0C read back by hand, and air band AM.
 | 0x30 into RX / TX | idle, then 0xBFF1 / 0xC1FE | idle, 0x0200, then 0xBFF1 / 0xC1FE |
 | 0x1A, 0x40 | band words (8.3) | 0x1A not written; 0x40 = 0x34F0, on FM transmit 0x3480 + the calibration byte |
 | DMR 0x47 / 0x48 | 0x0140 / 0xBBB8, with the modem's AF receive gain (RF_MODE bits 23:16) at 0x4C. With 8.2's 0xBBBF and the modem's default 0x26, a strong carrier put PHASE_OUT on its rails and DMR lost sync about 1 kHz off frequency, and at -40 dBm a carrier 2.5 kHz low was lost. These decoded every call from -2500 to +2500 Hz (the bench's limit) at -40 dBm, at 0.0-1.1 corrected bits per frame. On frequency they corrected about 0.05 bits per frame, against up to 0.3 before. In seven interleaved rounds each, these decoded 771 bursts in total and the earlier levels 781; the count varied more than that from one round to the next. The bench unit's reference sits about 250 Hz high, so its low edge has less margin | 0x6943 / 0xB2FF; the DM-1801 Pro's 0x0140 / 0xB2F5 gave no DMR sync (user); 0x6943 / 0xB2FD works both ways (user, 2) on a repeater, but gave no sync at all from an MMDVM hotspot's MS bursts at -101 dBm; 0x48 bits 3:0 (the AF level into the modem) at 0xF took its calls (user, 3) |
-| 0x50 around TX | FM: 0x3B18 after the switch to TX. DMR: 0xBB18 at key-up and through the whole transmission, as the radio's own firmware writes it at digital PTT. 0xBB18 when the transmission ends (b15 = TX audio mute, b9:0 the limit) | 0x3B18 after each switch to TX (FM, and each DMR burst), 0xBB18 when the transmission ends |
+| 0x50 around TX | FM: 0x3B18 after the switch to TX. DMR, P25 and NXDN: 0xBB18 at key-up and through the whole transmission, as the radio's own firmware writes it at digital PTT. 0xBB18 when the transmission ends (b15 = TX audio mute, b9:0 the limit) | 0x3B18 after each switch to TX (FM, and each DMR burst), 0xBB18 when the transmission ends |
 | 0x40 on FM transmit | 0x3400 \| the calibration byte | 0x3480 + the calibration byte |
-| 0x40 on DMR transmit | 0x3480 + the calibration byte (8.3) | not written: the band word |
+| 0x40 on DMR, P25 and NXDN transmit | 0x3480 + the calibration byte from the first burst, the band word while receiving (8.3) | not written: the band word |
 | 0x24 (tone decoder input selects) | 0 on FM transmit, the value before it back at the next switch to RX | same |
 | 0x7D | 0xE35E (receive digital gain b12:8 = 3; the low byte the analog mic step) | 0xE92C (receive digital gain 9; the same mic step, from a 1F 22 26 29 2C table where set-up A's is 16 18 1A 1C 1E) |
 | FD6818 GPIO 5 | not set | function 1: 0x33 b9 and b1 clear, 0x34 b7:4 = 1 |
@@ -1793,7 +1796,8 @@ universal build: the boot ROM load at power-on.
 `board.air` and `board.baseband` are the HR_C7000's provider and receive tap ([modem-hrc7000.md](modem-hrc7000.md) 10),
 under `CONFIG_DMR`. A session runs in DMR: the FD6818 keeps its DMR set-up, the speaker source (GPIO 0x2F) stays on
 the codec, and the transmitter is keyed through the DMR RF burst sequences in continuous mode (one key-up for the whole
-transmission). Checked on this radio against the SDR bench, at the lowest power, with every default feature on:
+transmission). So P25 and NXDN transmit with DMR's DAC_CONTROL (3.8) and, on set-up A, with its 0x40 TX word and 0x50
+muted (8.3); the results below were taken before these three. Checked on this radio against the SDR bench, at the lowest power, with every default feature on:
 
 | What | Result |
 |---|---|
