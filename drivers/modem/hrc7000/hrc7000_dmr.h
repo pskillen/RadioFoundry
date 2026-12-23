@@ -132,9 +132,41 @@ typedef struct {
 } hrc7000_dmr_evslot_t;
 
 typedef struct {
+	// The small fields the engine reads most come first: a byte load reaches only a short offset in one 16-bit
+	// instruction, so their place here saves flash
+	bool running;
+	// Transmit
+	uint8_t tx_state;
+	uint8_t tx_timing;
+	int8_t tx_ts;
+	uint8_t tx_access;
+	uint8_t tx_chip_slot;	// aligned timing without CACH: the chip slot we send in (LAYER2_STATUS b31)
+	bool tx_bs;		// aligned timing through a repeater: our slot from the TC estimate
+	bool tx_our_next;	// the coming slot (the one being decided) is ours
+	bool tx_end_req, tx_abort_req;
+	uint8_t tx_wait;
+	bool tx_any;
+	bool tx_listen;		// the other slot is received while we send (an SFR's inbound slot)
+	bool listen_voice;	// a voice call was heard on that slot: receive it with the voice-access flag
+	uint8_t last_kind;
+	bool timing;
+	// Receive
+	bool rx_any;
+	bool rx_bs;		// the last burst taken was BS-sourced (a repeater, or a direct mode sender with BS sync)
+	uint8_t tc_agree;	// BS bursts in a row, one per slot, with TC alternating (the lock: TC_LOCK)
+	uint8_t tc_est;		// TC estimate of the slot now starting (toggled every tick)
+	uint8_t cc_cur;		// receive code; LOCAL_CC uses cfg.cc during TX
+	bool rf_tx;
+	bool resync_pending;	// modem activity or a post-TX hold needs quiet-time recovery
+	uint8_t idle_ticks;	// quiet ticks before the stale restart: RX_IDLE_TICKS, POST_TX_HOLD_TICKS after a hold
+	uint8_t rx_chip_slot;	// chip slot of the last burst taken (an aligned start's reference)
+	bool rx_call_end;	// the last burst taken was a call's terminator: polite access sees a free channel
+	int8_t voice_chip_slot;	// chip slot of the voice call being received, -1 none
+	bool tick_tx;		// the last tick came on the TX vector
+	uint8_t send_sync;	// dmr_sync_family_t in SEND_DATA_SYNC now, DMR_SYNC_NONE = not known
+	uint8_t next_voice;
 	hrc7000_t *dev;
 	const hrc7000_dmr_ops_t *ops;
-	bool running;
 	// FM receive audio half ready (SYS_INTERP bit 14, modem-hrc7000.md 8.5): called from the system interrupt whether
 	// or not the engine runs, NULL for none. Set it after hrc7000_dmr_init
 	void (*fm_rx)(void);
@@ -148,20 +180,12 @@ typedef struct {
 	uint32_t t_rx_tick;	// time of the last receive-vector tick
 	uint32_t sys_seen, t_sys_seen;	// the stuck request check: sys_ints, and since when a request has waited
 	bool sys_waiting;	// a request seen pending with sys_ints at sys_seen (since t_sys_seen)
-	bool tick_tx;		// the last tick came on the TX vector
-	bool timing;
 	// Receive
 	uint32_t rx_tick;	// tick of the last burst taken
 	uint32_t t_rx;		// wall time of the last burst taken (polite access and receive recovery)
-	bool rx_any;
-	bool rx_call_end;	// the last burst taken was a call's terminator: polite access sees a free channel
 	uint32_t t_resync;	// wall time of the last receiver restart or post-TX hold
-	bool resync_pending;	// modem activity or a post-TX hold needs quiet-time recovery
-	uint8_t idle_ticks;	// quiet ticks before the stale restart: RX_IDLE_TICKS, POST_TX_HOLD_TICKS after a hold
-	uint8_t rx_chip_slot;	// chip slot of the last burst taken (an aligned start's reference)
 	int8_t rx_ts;		// its TS as an aligned start counts it: the slot number given, or for a BS burst with no
 				// CACH (none given) the one MS sync would get
-	int8_t voice_chip_slot;	// chip slot of the voice call being received, -1 none
 	uint32_t voice_tick;
 	hrc_voice_seq_t voice_seq[2];	// voice number and RAM checksum by chip slot
 	// Each chip slot with a voice call on it (bit n: chip slot n), and its last voice burst or header: each gets the
@@ -169,12 +193,9 @@ typedef struct {
 	uint8_t voice_slots;
 	uint32_t voice_slot_tick[2];
 	int8_t tc_slot[2];	// TS (1/2) of each chip slot, learned from BS-sync bursts (TC), 0 unknown
-	bool rx_bs;		// the last burst taken was BS-sourced (a repeater, or a direct mode sender with BS sync)
-	uint8_t tc_agree;	// BS bursts in a row, one per slot, with TC alternating (the lock: TC_LOCK)
 	uint8_t tc_prev;	// TC of the last BS burst, and its tick
 	bool cach_seen;		// a TC lock since the receiver last synced: a CACH is on air (cach_on_air)
 	uint32_t tc_tick;
-	uint8_t tc_est;		// TC estimate of the slot now starting (toggled every tick)
 	// Per TC: the tick the last CACH AT bit naming it was read at and DMR_TICK_AT_* (0 none since the restart)
 	uint32_t at_tick[2];
 	uint8_t at_flags[2];
@@ -182,37 +203,20 @@ typedef struct {
 	volatile uint8_t slc_seq;
 	uint8_t slc_seen;
 	uint8_t slc_last[5];
-	uint8_t cc_cur;		// receive code; LOCAL_CC uses cfg.cc during TX
 	uint8_t emb_pending;	// late entry: bit n, an embedded LC waits for the next voice burst of chip slot n
 	uint8_t emb_rx[2][9];	// per chip slot: the next burst after an LC is usually the other slot's
 	// Transmit
-	uint8_t tx_state;
-	uint8_t tx_timing;
-	int8_t tx_ts;
-	uint8_t tx_access;
-	uint8_t tx_chip_slot;	// aligned timing without CACH: the chip slot we send in (LAYER2_STATUS b31)
-	bool tx_bs;		// aligned timing through a repeater: our slot from the TC estimate
-	bool tx_our_next;	// the coming slot (the one being decided) is ours
-	bool tx_end_req, tx_abort_req;
-	uint8_t tx_wait;
 	uint32_t tx_last_arm;	// tick of the last burst armed
-	bool tx_any;
-	bool tx_listen;		// the other slot is received while we send (an SFR's inbound slot)
-	bool listen_voice;	// a voice call was heard on that slot: receive it with the voice-access flag
 	uint32_t tap_sum[2];	// a checksum of each receive tap area at its last read: only a changed one is decoded
-	uint8_t send_sync;	// dmr_sync_family_t in SEND_DATA_SYNC now, DMR_SYNC_NONE = not known
 	dmr_tx_burst_t txq[HRC7000_DMR_TXQ_DEPTH];
 	volatile uint8_t txq_head, txq_tail;
 	dmr_tx_burst_t last_hdr;
-	uint8_t last_kind;
-	uint8_t next_voice;
 	uint8_t emb_lc[9];
 	bool emb_set;
 	uint8_t burst_f[4];	// burst F's embedded field when burst_f_set, else the chip's RC encoder fills it
 	bool burst_f_set;
 	uint8_t call_lc[9];	// LC of the last voice header sent (embedded LC when none was set)
 	// RF / PA
-	bool rf_tx;
 	uint32_t t_rf_tx;
 
 #if defined(CONFIG_HOTSPOT_SPLIT) && CONFIG_HOTSPOT_SPLIT
