@@ -27,6 +27,8 @@
 // The per-sample path: the linker may place hot code where the processor runs it fastest (a GD32F30x runs only its
 // first 256 KB of flash without wait states)
 #define SM_HOT	__attribute__((hot, noinline))
+// Set-up, once a session: for size, where the rest of this file builds for speed (Makefile, HOT_SRC)
+#define SM_COLD	__attribute__((cold))
 
 #define SPS		AIR_SOFTMODEM_SPS
 #define LINE		AIR_SOFTMODEM_LINE
@@ -58,7 +60,7 @@ _Static_assert((EQ_MAX & (EQ_MAX - 1)) == 0, "the equalizer's ring is a power of
 // The shift of a window of TRACK_SYMS symbols at rate_hz: 2^k samples nearest by ratio, TRACK_SHIFT_MIN at least. In
 // samples the window would be 1.6 symbols at 48 kHz, short enough for two inner symbols to look like a step in the
 // level, and the lock dropped each time
-static uint8_t track_shift_for(const air_profile_t *p, uint32_t rate_hz)
+SM_COLD static uint8_t track_shift_for(const air_profile_t *p, uint32_t rate_hz)
 {
 	uint8_t k = TRACK_SHIFT_MIN;
 
@@ -154,7 +156,7 @@ static const int16_t interp[PHASES][TAPS] = {
 	{     70,   -394,    735,  14707,   1791,   -630,    105,      0 },
 };
 
-static uint32_t gcd32(uint32_t a, uint32_t b)
+SM_COLD static uint32_t gcd32(uint32_t a, uint32_t b)
 {
 	while (b) {
 		uint32_t t = a % b;
@@ -171,7 +173,7 @@ static uint16_t sync_spacing(const air_profile_t *p)
 	return p->sync_any_syms ? p->sync_any_syms : p->sync_every_syms;
 }
 
-static bool rate_ok(const air_profile_t *p, uint32_t rate_hz, uint16_t *step, uint16_t *den)
+SM_COLD static bool rate_ok(const air_profile_t *p, uint32_t rate_hz, uint16_t *step, uint16_t *den)
 {
 	uint32_t out = (uint32_t)p->sym_rate * SPS, g;
 
@@ -188,7 +190,7 @@ static bool rate_ok(const air_profile_t *p, uint32_t rate_hz, uint16_t *step, ui
 	return true;
 }
 
-uint8_t air_softmodem_leak(uint32_t rate_hz, uint16_t slope_hz, uint16_t *corner_hz)
+SM_COLD uint8_t air_softmodem_leak(uint32_t rate_hz, uint16_t slope_hz, uint16_t *corner_hz)
 {
 	// The leak of 1 / 2^k a sample puts the corner at rate / (2 pi 2^k): 2^k nearest rate / (2 pi slope), by ratio
 	uint64_t t1000;			// rate / (2 pi slope), x 1000 (once per open: no per-sample cost)
@@ -215,7 +217,7 @@ uint8_t air_softmodem_leak(uint32_t rate_hz, uint16_t slope_hz, uint16_t *corner
 #define HP_SEARCH_FASTER	3
 
 // The undo's gain for corner hp_hz at rate_hz, 2 pi hp_hz / rate x 4096; 0: out of range
-static uint32_t hp_gain(uint32_t rate_hz, uint16_t hp_hz)
+SM_COLD static uint32_t hp_gain(uint32_t rate_hz, uint16_t hp_hz)
 {
 	uint32_t g;
 
@@ -227,7 +229,7 @@ static uint32_t hp_gain(uint32_t rate_hz, uint16_t hp_hz)
 
 // An equalizer table the per-sample sum takes: its taps' magnitudes sum to under 2^16 (4.0 in Q14), so the sum over
 // 16-bit samples stays in 32 bits
-static bool eq_ok(const int16_t *taps, uint8_t n, uint8_t at)
+SM_COLD static bool eq_ok(const int16_t *taps, uint8_t n, uint8_t at)
 {
 	uint32_t sum = 0;
 
@@ -238,7 +240,7 @@ static bool eq_ok(const int16_t *taps, uint8_t n, uint8_t at)
 	return sum < 65536u;
 }
 
-bool air_softmodem_rx_hp(air_softmodem_t *m, uint16_t hp_hz)
+SM_COLD bool air_softmodem_rx_hp(air_softmodem_t *m, uint16_t hp_hz)
 {
 	uint32_t g;
 	uint8_t leak;
@@ -259,7 +261,7 @@ bool air_softmodem_rx_hp(air_softmodem_t *m, uint16_t hp_hz)
 	return true;
 }
 
-bool air_softmodem_rx_eq(air_softmodem_t *m, const int16_t *taps, uint8_t n, uint8_t at)
+SM_COLD bool air_softmodem_rx_eq(air_softmodem_t *m, const int16_t *taps, uint8_t n, uint8_t at)
 {
 	if (!taps) {
 		m->eq = NULL;
@@ -275,7 +277,7 @@ bool air_softmodem_rx_eq(air_softmodem_t *m, const int16_t *taps, uint8_t n, uin
 	return true;
 }
 
-bool air_softmodem_rx_path(air_softmodem_t *m, const hal_baseband_t *bb)
+SM_COLD bool air_softmodem_rx_path(air_softmodem_t *m, const hal_baseband_t *bb)
 {
 	return air_softmodem_rx_hp(m, bb->rx_hp_hz) && air_softmodem_rx_eq(m, bb->rx_eq, bb->rx_eq_n, bb->rx_eq_at);
 }
@@ -287,7 +289,7 @@ static void dcs_reset(air_softmodem_adapt_t *a);
 static void dcs_unlock(air_softmodem_adapt_t *a);
 #endif
 
-uint32_t air_softmodem_rx_fit(const air_profile_t *p, const hal_baseband_t *bb)
+SM_COLD uint32_t air_softmodem_rx_fit(const air_profile_t *p, const hal_baseband_t *bb)
 {
 	uint16_t step, den, lo;
 	uint32_t below;
@@ -328,7 +330,7 @@ uint32_t air_softmodem_rx_fit(const air_profile_t *p, const hal_baseband_t *bb)
 	return AIR_FIT_RX | AIR_FIT_SOFT;
 }
 
-void air_softmodem_rx_reset(air_softmodem_t *m)
+SM_COLD void air_softmodem_rx_reset(air_softmodem_t *m)
 {
 	memset(m->in, 0, sizeof m->in);
 	memset(m->eq_in, 0, sizeof m->eq_in);
@@ -368,7 +370,7 @@ void air_softmodem_rx_reset(air_softmodem_t *m)
 #endif
 }
 
-bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t rate_hz, uint16_t counts_per_khz,
+SM_COLD bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t rate_hz, uint16_t counts_per_khz,
 			   uint16_t slope_hz, air_softmodem_out_t out, void *ctx)
 {
 	uint16_t step, den;
@@ -523,7 +525,7 @@ static int64_t cos_rad(int64_t t)
 
 // cos of a phase in 1/65536 turn, x 2^30: folded to the first quarter, then the series to x^8 (2.5e-5 off at most),
 // so no floating point and no library cosine are built in
-static int64_t cos_turn(uint32_t ph)
+SM_COLD static int64_t cos_turn(uint32_t ph)
 {
 	int64_t t;
 	int sign = 1;
@@ -540,19 +542,19 @@ static int64_t cos_turn(uint32_t ph)
 }
 
 // A frequency in Hz x 10 at a rate as a phase step in 1/65536 turn
-static uint32_t turn_of(uint32_t dhz, uint32_t rate, uint32_t times)
+SM_COLD static uint32_t turn_of(uint32_t dhz, uint32_t rate, uint32_t times)
 {
 	return (uint32_t)(((uint64_t)dhz * times * 65536u) / (10u * rate));
 }
 
-void air_softmodem_lend(air_softmodem_adapt_t *a)
+SM_COLD void air_softmodem_lend(air_softmodem_adapt_t *a)
 {
 	lent = a;
 	if (!a)
 		adapt_view.opts = 0;	// the session closed: nothing runs
 }
 
-void air_softmodem_adapt_get(air_softmodem_adapt_view_t *out)
+SM_COLD void air_softmodem_adapt_get(air_softmodem_adapt_view_t *out)
 {
 	*out = adapt_view;
 	// What an option found last isn't in use while the option doesn't run
@@ -567,7 +569,7 @@ void air_softmodem_adapt_get(air_softmodem_adapt_view_t *out)
 // channel; a search over again costs the next call its first second or so. Longer than a lost sync or two in a call
 #define ADAPT_FORGET_S	2
 
-static void eq_reset(air_softmodem_adapt_t *a)
+SM_COLD static void eq_reset(air_softmodem_adapt_t *a)
 {
 	memset(a->eq_w, 0, sizeof a->eq_w);
 	a->eq_w[EQ_MID] = EQ_ONE;
@@ -579,7 +581,7 @@ static void eq_reset(air_softmodem_adapt_t *a)
 // (tone) only when the session opens: the tone a repeater sends belongs to the channel and outlasts every lock, and
 // a strong one costs locks itself, so a search that started over at each never reached its second block, and the
 // notch that would have kept the lock went with it
-static void adapt_reset(air_softmodem_adapt_t *a, bool tone)
+SM_COLD static void adapt_reset(air_softmodem_adapt_t *a, bool tone)
 {
 	eq_reset(a);
 	// The frame before is lost either way (the place in the frame may have moved): nothing is compared against it
@@ -606,7 +608,7 @@ static void adapt_reset(air_softmodem_adapt_t *a, bool tone)
 }
 
 // The DCS word's lock: the averages stay and follow the word's new place, the lock waits for a word that reads
-static void dcs_unlock(air_softmodem_adapt_t *a)
+SM_COLD static void dcs_unlock(air_softmodem_adapt_t *a)
 {
 	a->dcs_lock = false;
 	a->dcs_seen = a->dcs_bad = 0;
@@ -614,7 +616,7 @@ static void dcs_unlock(air_softmodem_adapt_t *a)
 }
 
 // The DCS word's averages and lock: with the tone
-static void dcs_reset(air_softmodem_adapt_t *a)
+SM_COLD static void dcs_reset(air_softmodem_adapt_t *a)
 {
 	memset(a->dcs_avg, 0, sizeof a->dcs_avg);
 	a->dcs_pos = 0;
@@ -628,7 +630,7 @@ static void dcs_reset(air_softmodem_adapt_t *a)
 }
 
 // At open: the tones' filter coefficients for this symbol rate and frame, from the profile
-static void adapt_open(air_softmodem_t *m)
+SM_COLD static void adapt_open(air_softmodem_t *m)
 {
 	air_softmodem_adapt_t *a = lent;
 	uint16_t period = sync_spacing(m->p);
