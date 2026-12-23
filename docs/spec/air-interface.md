@@ -186,7 +186,8 @@ tracked offset. The eight-symbol gate keeps that sign history for each phase and
 changes the offset or rescales the line. For a long all-outer pattern that passes the step gate, disjoint
 pairs of equal expected levels bound the least-squares error. The squared difference in each pair contributes
 at least half that amount to the error. If their total rules out a fit, the modem skips it. This matters on
-alternating preambles, which regularly pass the step-direction check. The samples on either side of a timing
+alternating preambles, which regularly pass the step-direction check. The pair check is compiled with M17 only
+(`AIR_SOFTMODEM_PAIR_GATE`): a build without it finds the same syncs and runs more fits. The samples on either side of a timing
 candidate still use the full fit to locate the peak.
 
 Search calls per second, over 60 seconds of fixed-seed Gaussian noise at 300 counts RMS, with an 8 kHz tap and unknown

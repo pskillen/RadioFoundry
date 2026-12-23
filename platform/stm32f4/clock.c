@@ -59,14 +59,15 @@ bool stm32_clock_init(const stm32_clock_t *c)
 	return true;
 }
 
-static uint32_t hclk_hz(void)
-{
-	return SystemCoreClock;	// HCLK: SystemCoreClockUpdate divides SYSCLK by the AHB prescaler
-}
-
 static uint32_t apb_div(uint32_t ppre_mask, uint32_t ppre_pos)
 {
 	return stm32_ppre_div((RCC->CFGR & ppre_mask) >> ppre_pos);
+}
+
+#if STM32_SYSCLK_MHZ != 72	// (constants at 72, platform.h)
+static uint32_t hclk_hz(void)
+{
+	return SystemCoreClock;	// HCLK: SystemCoreClockUpdate divides SYSCLK by the AHB prescaler
 }
 
 uint32_t stm32_tim_apb1_hz(void)
@@ -80,6 +81,7 @@ uint32_t stm32_tim_apb2_hz(void)
 	uint32_t div = apb_div(RCC_CFGR_PPRE2, RCC_CFGR_PPRE2_Pos);
 	return stm32_timer_hz(hclk_hz() / div, div);
 }
+#endif
 
 void stm32_clocks_read(stm32_clocks_t *c)
 {

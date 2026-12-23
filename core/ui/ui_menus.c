@@ -1020,10 +1020,12 @@ static void msgs_item(uint16_t i, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(MSG_ROW_NEW_APRS, "New APRS message"));
 		return;
 	}
+#if CONFIG_M17_PACKET
 	if (msgs_new_m17(i)) {
 		str_copy(it->label, sizeof it->label, TR(MSG_ROW_NEW_M17, "New M17 message"));
 		return;
 	}
+#endif
 	uint8_t via;
 	uint16_t index;
 	uint32_t id;
@@ -4008,7 +4010,11 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 	static const tr_id_t labels[CE_COUNT] = { TRN(LABEL_NAME, "Name"), TRN(CHAN_LABEL_NUMBER, "Number"),
 		TRN(LABEL_MODE, "Mode"), TRX(CHAN_LABEL_NAC, "NAC"), TRX(YSF_LABEL_RX_DGID, "RX DG-ID"),
 		TRN(QUICK_LABEL_VOICE, "Voice"), TRN(CHAN_LABEL_RATE, "Rate"),
+#if CONFIG_M17
 		TRN(M17_LABEL_CAN, "CAN"), TRN(M17_LABEL_CAN_SQUELCH, "CAN squelch"), TRN(M17_LABEL_TALK_TO, "Talk to"),
+#else
+		TR_NONE, TR_NONE, TR_NONE,	// no such rows
+#endif
 		TRX(CHAN_LABEL_RX, "RX"), TRX(CHAN_LABEL_TX, "TX"), TRN(LABEL_POWER, "Power"),
 		TRN(WORD_RX_ONLY, "RX only"), TRN(CHAN_LABEL_BANDWIDTH, "Bandwidth"),
 		TRN(CHAN_LABEL_RX_TONE, "RX CTCSS/DCS"), TRN(CHAN_LABEL_TX_TONE, "TX CTCSS/DCS"), TRX(WORD_VOX, "VOX"),

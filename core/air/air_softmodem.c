@@ -458,6 +458,7 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 				m->gate_mask[i] = (uint16_t)(positive >> 16);
 			}
 		}
+#if AIR_SOFTMODEM_PAIR_GATE
 		// For a long all-outer step-gated word, choose disjoint equal-level neighbors. Store their
 		// positions in the bits the direction check ignores.
 		if (!(m->sign_gate & (1u << i)) && s2 == 9 * s->nsyms && s->nsyms >= 17) {
@@ -468,6 +469,7 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 				}
 			}
 		}
+#endif
 	}
 #if CONFIG_AIR_RX_ADAPT
 	adapt_open(m);
@@ -1470,6 +1472,7 @@ static bool search_window(const air_softmodem_t *m)
 	return !m->locked || m->since_sync + 2 >= m->p->sync_period_syms;
 }
 
+#if AIR_SOFTMODEM_PAIR_GATE
 // Each disjoint equal-level pair contributes at least d*d/2 to the ideal least-squares residual. A fit
 // that starts a peak has r <= (Q_MAX + 1) * (LVL_MAX/256)^2 * n / 256. Truncating the fitted slope can only
 // raise r. Truncating the offset can lower it by at most n/2, plus one for rounding the dot product.
@@ -1489,6 +1492,7 @@ SM_HOT static bool equal_pairs_fit(const air_softmodem_t *m, unsigned pairs, uns
 	}
 	return true;
 }
+#endif
 
 // Can a pattern end at the newest sample: allow one missing step, and check signs when there are too few steps.
 SM_HOT static unsigned gate(const air_softmodem_t *m, unsigned steps, unsigned signs)
@@ -1525,10 +1529,13 @@ SM_HOT static unsigned gate(const air_softmodem_t *m, unsigned steps, unsigned s
 		if (v & (v - 1))
 			continue;
 		if (!n) {
+#if AIR_SOFTMODEM_PAIR_GATE
 			unsigned pairs = expected & ~mask;
 
-			if (!mask || !pairs || equal_pairs_fit(m, pairs, m->p->sync[i].nsyms))
-				mask_out |= 1u << i;
+			if (mask && pairs && !equal_pairs_fit(m, pairs, m->p->sync[i].nsyms))
+				continue;
+#endif
+			mask_out |= 1u << i;
 			continue;
 		}
 		// Gather each symbol-spaced sample only once, even when several patterns need it.

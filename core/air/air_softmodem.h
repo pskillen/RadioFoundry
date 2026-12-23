@@ -45,6 +45,11 @@
 #ifndef AIR_SOFTMODEM_SHORT_SYNC
 #define AIR_SOFTMODEM_SHORT_SYNC	CONFIG_M17
 #endif
+// Equal-level pairs rule out a long all-outer pattern before its fit. The syncs found are the same without it (about
+// 0.2 KB), with more fits: it is there for the processor time M17's voice codec needs
+#ifndef AIR_SOFTMODEM_PAIR_GATE
+#define AIR_SOFTMODEM_PAIR_GATE	CONFIG_M17
+#endif
 #define AIR_SOFTMODEM_NXDN_TAPS	31			// its taps: three symbols each side at five samples a symbol
 
 typedef void (*air_softmodem_out_t)(const air_chunk_t *c, void *ctx);

@@ -1546,15 +1546,21 @@ const char *ui_deny_text(const radio_view_t *v, uint8_t why, char *buf, size_t l
 #endif
 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
 	case TXDENY_AIR_NO_TX:
-		sb_str(&b, CONFIG_M17 && v->ch.mode == RADIO_MODE_M17 ?
-			TR(M17_DENY_RX_ONLY, "M17: receive only") :
-			TR(DENY_WHY_AIR_NO_TX, "This mode: receive only"));
+#if CONFIG_M17
+		if (v->ch.mode == RADIO_MODE_M17) {
+			sb_str(&b, TR(M17_DENY_RX_ONLY, "M17: receive only"));
+			break;
+		}
+#endif
+		sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only"));
 		break;
 	case TXDENY_NOT_DMR: sb_str(&b, TR(SHARE_BANNER_TRY_ON_DMR, "Try again on a DMR channel")); break;
 	case TXDENY_DATA_ENCRYPTED:
 		sb_str(&b, TR(DENY_WHY_DATA_ENCRYPTED, "Encrypted channels can't send text"));
 		break;
+#if CONFIG_M17
 	case TXDENY_M17_CALL: sb_str(&b, TR(M17_DENY_CALLSIGN, "M17: set your callsign")); break;
+#endif
 #if CONFIG_M17_VOICE
 	case TXDENY_M17_NO_MEM: sb_str(&b, TR(M17_STATE_NO_MEM, "No memory for voice")); break;
 #endif

@@ -11,6 +11,10 @@ CONFIG_APRS_IGATE ?= n
 # the maximal image keeps it
 CONFIG_M17_CONTACTS ?= n
 BOARD_DEFAULT_OFF += M17_CONTACTS	# Off by default on this radio (with M17 on) for lack of flash and RAM: M17 stations in the contact list and the Talk to picker built on them. M17 itself stays. Turn it on in a custom build if you need it.
+# The over-temperature monitor (2.2 KB) is out of the default and the maximal image for lack of flash. It came with the
+# 144 MHz clock profile, which this radio doesn't run: it stays at 72 MHz
+CONFIG_THERMAL ?= n
+BOARD_DEFAULT_OFF += THERMAL	# Off by default on this radio for lack of flash: the warning when the processor runs hot, and the switch-off when it gets hotter still. Turn it on in a custom build and leave something else out.
 # SNMP (about 7 KB), rig control over the network (rigctld, about 4 KB) and the split duplex repeater (about 18 KB) are
 # off by default: since P25 trunking and Phase 2 came in, the app region holds YSF, the soft modem's receive options and
 # the single frequency repeater only without them. Web control stays. A build that wants one turns it on and makes room
@@ -28,8 +32,9 @@ MAXIMAL_M17_VARS := CONFIG_M17_STATIC_CODEC=n CONFIG_P25_TRUNK=n CONFIG_P25_PHAS
 # (docs/spec/ppp.md), and this one has the adapter; the APRS iGate is off by default (above); French, off by default,
 # and Italian, off by default too, for YSF and the soft modem's options (about 20 KB; the HR_C7000 radios' maximal
 # builds keep Italian); Chinese stays out too (its glyph table does not fit beside the rest); SNMP, rig control and
-# split duplex, off by default (above), stay out as well, and so do the anti-aliased fonts, off by default too
-MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_PT LANG_DEFAULT_PT LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH SNMP NET_RIGCTL \
+# split duplex, off by default (above), stay out as well, and so do the anti-aliased fonts, off by default too, and the
+# over-temperature monitor (above)
+MAXIMAL_SKIP := THERMAL NET_PPP APRS_IGATE LANG_FR LANG_PT LANG_DEFAULT_PT LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH SNMP NET_RIGCTL \
 	HOTSPOT_SPLIT FONT_AA
 
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;

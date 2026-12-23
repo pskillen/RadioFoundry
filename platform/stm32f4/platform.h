@@ -65,8 +65,14 @@ typedef struct {
 } stm32_clocks_t;
 void stm32_clocks_read(stm32_clocks_t *c);
 // The timer clocks alone (TIM2-7, 12-14 on APB1; TIM1, 8-11 on APB2): PCLK, doubled when that APB is divided
+// At the 72 MHz profile both are 72 MHz, a constant: the default images have little flash left
+#if STM32_SYSCLK_MHZ == 72
+static inline uint32_t stm32_tim_apb1_hz(void) { return STM32_SYSCLK_HZ; }
+static inline uint32_t stm32_tim_apb2_hz(void) { return STM32_SYSCLK_HZ; }
+#else
 uint32_t stm32_tim_apb1_hz(void);
 uint32_t stm32_tim_apb2_hz(void);
+#endif
 // The debug link's clock keys (CONFIG_DEBUGLINK): line i as "key=value" for a board's view_line; false past the last
 bool stm32_clock_view_line(uint8_t i, char *buf, uint8_t len);
 #define STM32_CLOCK_VIEW_LINES	10

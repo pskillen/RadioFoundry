@@ -1704,8 +1704,17 @@ bool codeplug_kind_contact(uint16_t index, uint8_t kind, contact_t *out)
 	return contact_read(index, out, true) && out->type == (CONTACT_OF_KIND | kind);
 }
 
+#if CONFIG_M17_CONTACTS
+// A copy of the scan in the lookup below: the stack checker would otherwise follow the other visitors, the UI's lists of
+// M17 contacts among them, from a lookup that only calls find_one
+#define CONTACTS_EACH_COPY	inline __attribute__((always_inline))
+#define CONTACT_FIND_OWN	__attribute__((noinline))	// ... and the copy's frame stays out of its callers
+#else
+#define CONTACTS_EACH_COPY
+#define CONTACT_FIND_OWN
+#endif
 
-static inline __attribute__((always_inline)) bool contacts_each(codeplug_contact_fn fn, void *ctx)
+static CONTACTS_EACH_COPY bool contacts_each(codeplug_contact_fn fn, void *ctx)
 {
 	if (source == CODEPLUG_BUILTIN && codeplug_foreign()) {
 		// Another firmware's contacts: none shown, every slot free (the first edit clears them)
@@ -1888,9 +1897,7 @@ static bool find_one(uint16_t index, const contact_t *c, void *ctx)
 	return false;
 }
 
-// Keep the scan frame out of callers and specialize its callback here. Otherwise the stack checker can
-// follow other contact visitors (including the UI lists) from a lookup that only calls find_one.
-__attribute__((noinline)) uint16_t codeplug_contact_find_index(uint32_t id, bool group, contact_t *out)
+CONTACT_FIND_OWN uint16_t codeplug_contact_find_index(uint32_t id, bool group, contact_t *out)
 {
 	if (id == 0 || id > 0xFFFFFFu) {
 		return 0;

@@ -47,8 +47,8 @@ bool stm32_view_line(uint8_t i, char *buf, uint8_t len)
 {
 #if STM32_SYSCLK_MHZ == 72
 	// Every radio of the family runs at 72 MHz by default, where the clock keys have nothing to confirm and cost
-	// 0.6 KB of an image that has little left
-	return stm32_ts_view_line(i, buf, len);
+	// 0.6 KB of an image that has little left. The calibration's keys are for checking the monitor's reading
+	return CONFIG_THERMAL && stm32_ts_view_line(i, buf, len);
 #else
 	if (stm32_clock_view_line(i, buf, len)) {
 		return true;
