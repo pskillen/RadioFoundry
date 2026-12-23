@@ -817,8 +817,11 @@ static void test_tx_edges(void)
 	hrc7000_dmr_tx_queue(&eng, &a);
 	tick(true);
 	hrc7000_dmr_isr_rftx(&eng);
-	CHECK(rf_state);
+	hrc7000_dmr_tx_listen(&eng);
+	CHECK(rf_state && hrc7000_dmr_tx_listening(&eng) && !hrc7000_dmr_tx_last_out(&eng));
 	hrc7000_dmr_halt(&eng);
+	// The board asks these two in a burst's TX off, also when the engine was halted under it
+	CHECK(!hrc7000_dmr_tx_listening(&eng) && hrc7000_dmr_tx_last_out(&eng));
 	CHECK(!rf_state && REG(C7_LAYER2_TXRX_CTRL) == 0 && count_kind(DMR_EV_TX_DONE, NULL) == 1);
 	// Halted: interrupts do nothing
 	{

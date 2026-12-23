@@ -16,7 +16,7 @@ static uint32_t dac;
 #include "../../dm32/radio_dm32.c"
 
 static uint16_t af, adc, bandwidth;
-static uint32_t regs[C7_RF_MODE / 4u + 1u];
+static uint32_t regs[C7_RF_MOD_BIAS / 4u + 1u];
 static bool end_beep, amplifier;
 static struct {
 	uint16_t r40, taken;	// FD6818 0x40, and the word in it at the last state entry (it acts there)
@@ -303,6 +303,8 @@ static void test_burst_lna(void)
 		burst_on(no_wait, no_wait);
 		begin_in_done = again;
 		done_in_wait(0);
+		assert(!lna_uhf);
+		done_in_wait(0);	// and a second TX done in the same burst
 		assert(!lna_uhf);
 		burst_off(no_wait);
 		assert(lna_uhf);

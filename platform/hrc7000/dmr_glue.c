@@ -54,7 +54,7 @@ typedef struct {
 _Static_assert(sizeof(air_mem_t) <= sizeof(eng.evq), "the air session no longer fits the slot engine's event queue");
 // The soft modem lives in the engine's transmit queue and last-header buffer (txq through last_hdr, unused while
 // halted; air_give clears txq_head/txq_tail, and tx_begin clears last_kind before last_hdr can be read; aligned for
-// the state, or the first word store faults because the queue sits at an odd offset in the engine)
+// the state, or the first word store can fault: the queue is bytes, so its offset in the engine can be any)
 #define AIR_SM_ALIGN	(_Alignof(air_softmodem_t))
 #define AIR_SM_SPAN	(offsetof(hrc7000_dmr_t, last_hdr) + sizeof(eng.last_hdr) - offsetof(hrc7000_dmr_t, txq))
 _Static_assert(offsetof(hrc7000_dmr_t, last_hdr) > offsetof(hrc7000_dmr_t, txq),
