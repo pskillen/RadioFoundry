@@ -146,10 +146,16 @@ static hrc7000_t modem;
 static bool rf_b;		// the newer RF section: FD6818 set-up B (rf_detect)
 static bool rf_unlocked;	// neither set-up locked the synthesizer: no transmitting
 // The radio receives on FD6818 0x40's band word and sends DMR on its TX word: dmr_r40 is the transmission's
-// (fd6818_dmr_tx_cal; 0: none), r40_tx set while 0x40 holds it. The first burst writes it, and the band word goes back
-// wherever the LNA comes back on, with no retune
+// (fd6818_dmr_tx_cal; 0: none). The first burst writes it, and the band word goes back wherever the LNA comes back on,
+// with no retune
 static uint16_t dmr_r40;
-static volatile bool r40_tx;
+// The burst sequence's state, one struct so that a function using both loads one address
+static volatile struct {
+	uint16_t r40;		// the TX word in 0x40, 0 while it holds the band word
+	// From a burst's switch to TX to its switch back the LNA stays off. BURST_ENDED: the transmission ended in there, so
+	// burst_off turns the LNA on
+	enum { BURST_OFF, BURST_ON, BURST_ENDED } burst;
+} seq;
 
 static radio_mode_t mode = RADIO_MODE_FM;
 static uint32_t rx_hz;
@@ -160,8 +166,6 @@ static bool transmitting;
 static uint32_t tx_hz;		// TX frequency: the FM tone deviation, the LNA band between DMR bursts
 static bool tx_wide;
 static volatile bool dmr_keyed;		// DMR transmission on: the burst sequence may key the PA
-static volatile bool burst_tx;		// from a burst's switch to TX to its switch back: the LNA stays off
-static volatile bool lna_due;		// the transmission ended inside its last burst: burst_off turns the LNA on
 static volatile bool tx_uhf;
 static volatile uint16_t tx_drive;	// DAC B value for the transmission
 static volatile uint16_t fm_top;	// an FM transmission's top level drive (hal_radio_t.tx_drive_top), else 0
@@ -346,51 +350,57 @@ static bool ref_trim(int16_t ppb)
 }
 #endif
 
-// The synthesizer moves for hz: fd6818_set_freq, which also writes 0x40's band word
-static bool fd_moves(uint32_t hz)
+// The synthesizer to hz (synth_hz), the chip left idle: it also writes 0x40's band word. 0 (a burst's end with no
+// receive frequency set yet): it stays
+static void fd_tune(uint32_t hz)
 {
-	return (hz + 5u) / 10u != fd.freq_10hz;
+	if (hz != 0u) {
+		fd6818_set_freq(&fd, hz);
+	}
+	seq.r40 = 0u;
 }
 
-// 0x40 back on its band word, before a switch to RX (it acts there)
-static void r40_band(void)
+#define R40_KEEP	(-1)	// fd_switch: 0x40 stays as it is
+
+// The FD6818 idle, then TX or RX, on hz (a split channel's one synthesizer moves for the burst and back). First, where
+// it acts, 0x40 on r40: a TX word or the band word (0), written only when 0x40 holds another one, or R40_KEEP
+static void fd_switch(uint32_t hz, bool to_tx, int32_t r40)
 {
-	if (r40_tx) {
-		fd6818_band_word(&fd);
-		r40_tx = false;
+	hz = synth_hz(hz);
+	if ((hz + 5u) / 10u != fd.freq_10hz) {
+		fd_tune(hz);	// here, not in fd6818_dmr_burst_at: the TX word goes in after it
 	}
+	if (r40 >= 0 && r40 != seq.r40) {
+		seq.r40 = (uint16_t)r40;
+		if (r40 != 0) {
+			fd6818_write(&fd, FD6818_REG_BAND_B, (uint16_t)r40);
+		} else {
+			fd6818_band_word(&fd);
+		}
+	}
+	fd6818_dmr_burst_at(&fd, to_tx, fd.variant->bw_dmr, hz);
 }
 
 // The FD6818 receives already, but 0x40 may hold the TX word (the transmission ended after its burst's TX off): the
 // band word and the switch to RX again, no retune
 static void rx_band(void)
 {
-	if (r40_tx) {
-		r40_band();
-		fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, synth_hz(rx_hz));
+	if (seq.r40 != 0u) {
+		seq.r40 = 0u;
+		fd6818_band_word(&fd);
+		fd_switch(rx_hz, false, R40_KEEP);
 	}
 }
 
-// The LNA off and the FD6818 idle then TX, on the TX frequency (a split channel's one synthesizer moves for the burst
-// and back). 0x40's TX word goes in before the switch, where it acts: on simplex one more frame ahead of the PA, the
-// first burst only (its time against SWITCH_AHEAD_US is not measured). It is written once, unless the transmission
-// listens between its bursts or moves the synthesizer, which put the band word back. Set-up B unmutes 0x50's TX audio
-// at every burst; set-up A keeps it muted through the transmission (tx)
+// The LNA off and the FD6818 to TX. 0x40's TX word is on simplex one more frame ahead of the PA, the first burst only
+// (its time against SWITCH_AHEAD_US is not measured): it is written once, unless the transmission listens between its
+// bursts or moves the synthesizer, which put the band word back. Set-up B unmutes 0x50's TX audio at every burst;
+// set-up A keeps it muted through the transmission (tx)
 static void burst_switch(void)
 {
-	lna_due = false;
-	burst_tx = true;	// before the LNA goes off: dmr_tx_done can't turn it on again
+	seq.burst = BURST_ON;	// before the LNA goes off: dmr_tx_done can't turn it on again
 	lna(tx_hz, false);
-	uint32_t hz = synth_hz(tx_hz);
-	if (fd_moves(hz)) {
-		fd6818_set_freq(&fd, hz);
-		r40_tx = false;
-	}
-	if (dmr_r40 != 0u && !r40_tx) {
-		fd6818_write(&fd, FD6818_REG_BAND_B, dmr_r40);
-		r40_tx = true;
-	}
-	fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, hz);
+	fd_switch(tx_hz, true, dmr_r40);
 	if (rf_b) {
 		fd6818_tx_audio(&fd, true);
 	}
@@ -467,16 +477,10 @@ static void burst_off(hrc_rfburst_wait_fn wait)
 #endif
 	pa_off();
 	// Asked before the switch, as 0x40's band word goes in before it. No task runs from here to the end (this one has
-	// the top priority and doesn't sleep), so an engine that goes idle now has dmr_tx_done run after burst_tx is clear
-	bool rx_on = !dmr_keyed || lna_due || hrc_dmr_tx_last_out() || hrc_dmr_tx_listening();
-	uint32_t hz = synth_hz(rx_hz);
-	if (fd_moves(hz)) {
-		r40_tx = false;		// the retune writes the band word
-	} else if (rx_on) {
-		r40_band();
-	}
-	fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, hz);
-	burst_tx = false;
+	// the top priority and doesn't sleep), so an engine that goes idle now has dmr_tx_done run after seq.burst is clear
+	bool rx_on = !dmr_keyed || seq.burst == BURST_ENDED || hrc_dmr_tx_last_out() || hrc_dmr_tx_listening();
+	fd_switch(rx_hz, false, rx_on ? 0 : R40_KEEP);
+	seq.burst = BURST_OFF;
 	if (rx_on) {
 		lna(rx_hz, true);
 	}
@@ -489,8 +493,8 @@ static void dmr_tx_done(void)
 {
 	uint32_t s = hrc_irq_save();	// against the RF task's next burst_switch
 	if (dmr_keyed) {
-		if (burst_tx) {
-			lna_due = true;
+		if (seq.burst != BURST_OFF) {
+			seq.burst = BURST_ENDED;
 		} else {
 			rx_band();
 			lna(rx_hz, true);
@@ -700,7 +704,6 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	}
 	dmr_disarm();	// a retune ends DMR TX (the hotspot's rx() disarms too)
 	bool back = keep && mode == RADIO_MODE_DMR && have_rx && hz == rx_hz && !asleep;
-	dmr_r40 = 0u;
 	wake();
 	fm_key_down();
 	pa_off();
@@ -708,11 +711,11 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	if (back) {
 		rx_band();	// receiving already
 	} else if (mode == RADIO_MODE_DMR) {
-		fd6818_set_freq(&fd, synth_hz(hz));
+		fd_tune(synth_hz(hz));
 		fd6818_set_bandwidth(&fd, digital_rx_bw());
 		fd6818_set_state(&fd, FD6818_STATE_RX);
 	} else {
-		fd6818_set_freq(&fd, synth_hz(hz));
+		fd_tune(synth_hz(hz));
 #if CONFIG_AM_RX
 		fd6818_set_bandwidth(&fd, am ? FD6818_BW_AM : fm_bw_reg(bw));
 #else
@@ -734,7 +737,6 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 		vol_apply();
 #endif
 	}
-	r40_tx = false;		// every tune above wrote the band word
 	rx_hz = hz;
 	rx_bw = bw;
 	rx_tone = tone != NULL ? *tone : (subtone_t){ TONE_NONE, 0 };
@@ -826,8 +828,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 	write_mod_bias(hz);
 	// DMR keeps listening on the RX frequency until a burst (burst_on retunes per burst); on a split channel the
 	// synthesizer on the TX frequency here left the radio deaf to the repeater's downlink
-	fd6818_set_freq(&fd, synth_hz(mode == RADIO_MODE_DMR && have_rx ? rx_hz : hz));
-	r40_tx = false;
+	fd_tune(synth_hz(mode == RADIO_MODE_DMR && have_rx ? rx_hz : hz));
 	hrc_dac_b_power(true);
 	transmitting = true;
 	rx_gate();	// closed before the FD6818 switches to TX
