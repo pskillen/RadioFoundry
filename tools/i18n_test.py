@@ -177,7 +177,19 @@ class Generate(unittest.TestCase):
         for k in ("UNTRANSLATED", "FUZZY", "VOLUME", "BAD"):
             self.assertEqual(i18n.tr(uids, utranslated, uenglish, ubuilt[0], k), b"")
         self.assertNotIn(b"Untranslated", uenglish[0])
-        self.assertEqual(len(uenglish[0]), len(b"Done\0RX\0") + len(ids) - 1)
+        # what the keys left out cost: a byte for each run of them (key 0 with BAD, FUZZY to VOLUME)
+        self.assertEqual(uenglish[0], b"\x02Done\0\x03RX\0")
+
+    def test_table_entries(self):
+        # text that another string of the table is or ends with is kept once; runs of "" stop at a stride, whose offset
+        # points into the table
+        strings = [b"", b"Power", b"", b"", b"Low power", b"Power", b"power", b"er"] + [b""] * 12 + [b"No", b"No"]
+        blob, offs = i18n.string_table(strings)
+        self.assertEqual(blob, b"\x01Power\0\x02Low power\0\x10\x00\x01\x10\x00\x0Cer\0\x08\x04No\0No\0")
+        self.assertEqual(offs, [0, 27, 28])
+        self.assertEqual([i18n.lookup(blob, offs, i) for i in range(len(strings))], strings)
+        with self.assertRaises(i18n.I18nError):
+            i18n.string_table([b"\x02x"])
 
     def test_used_keys_from_scan_files(self):
         path = os.path.join(self.dir.name, "x.tr")

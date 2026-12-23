@@ -738,16 +738,51 @@ def c_bytes(b):
 
 
 LANG_STRIDE = 8     # an offset for every this many strings; a lookup steps over the rest
+LANG_REF = 0x10     # an entry that is another string, or the end of one: this byte and the text's offset, high byte first
 
 
 def string_table(strings):
-    """(text, offsets) of one language: the strings NUL-terminated in id order, where every LANG_STRIDE-th starts"""
-    blob, offs = bytearray(), []
+    """(text, offsets) of one language, an entry per string in id order, where every LANG_STRIDE-th starts. An entry is
+    the string, NUL-terminated; LANG_REF and an offset, when the same text already ends another string; or one byte n
+    (1 to LANG_STRIDE) for n empty strings in a row, which never run past a stride. No text starts with these bytes
+    (font.h's first is 0x1D)"""
+    holder, tails = {}, {}      # {a string that ends another: the longest that does}
+    for b in sorted({b for b in strings if b}, key=lambda b: (-len(b), b)):
+        if b[0] <= LANG_REF:
+            raise I18nError("a string starts with byte 0x%02X, which the tables use" % b[0])
+        if b in tails and len(b) > 2:       # a reference is 3 bytes
+            holder[b] = tails[b]
+        else:
+            for k in range(1, len(b)):
+                tails.setdefault(b[k:], b)
+    blob, offs, at, refs = bytearray(), [], {}, []
     for i, b in enumerate(strings):
         if i % LANG_STRIDE == 0:
             offs.append(len(blob))
-        blob += b + b"\0"
+        if not b:
+            if i % LANG_STRIDE and not strings[i - 1]:
+                blob[-1] += 1
+            else:
+                blob.append(1)
+        elif b in holder or (b in at and len(b) > 2):
+            refs.append((len(blob) + 1, b))
+            blob += bytes((LANG_REF, 0, 0))
+        else:
+            at[b] = len(blob)
+            blob += b + b"\0"
+    if len(blob) > 0xFFFF:
+        raise I18nError("more than 64 KB of text in one language")
+    for p, b in refs:
+        h = holder.get(b, b)
+        blob[p:p + 2] = (at[h] + len(h) - len(b)).to_bytes(2, "big")
     return bytes(blob), offs
+
+
+def entry_end(blob, s):
+    """Where the entry after the one at s starts"""
+    if blob[s] <= LANG_STRIDE:
+        return s + 1
+    return s + 3 if blob[s] == LANG_REF else blob.index(b"\0", s) + 1
 
 
 def key_numbers(source, trx):
@@ -764,7 +799,8 @@ def tables(found=None, used=None):
     """What core/ui/i18n.c reads. The English table has each key's text; each language the translated keys', ""
     where it has none (or the English itself). used: the keys the build compiles (None: all); any other key's text is
     "" in every table, so a switch that is off leaves its strings out. Flash per string: the text and its NUL per
-    language, plus 2 bytes per LANG_STRIDE strings; a key not used costs its NUL in each table. Returns
+    language (3 bytes where the text ends another string), plus 2 bytes per LANG_STRIDE strings; keys not used cost a
+    byte for each run of them in each table. Returns
     (ids {key: number}, translated (the first TRX number), english (text, offsets),
     [(code, name, name in this build, latin name, switch, {number: translation}, text, offsets, wide)])"""
     source, trx = extract(found)
@@ -774,8 +810,6 @@ def tables(found=None, used=None):
     order = sorted(ids, key=ids.get)
     en_bytes = [b""] + [text_to_bytes(english[k], k) if used is None or k in used else b"" for k in order]
     en_blob, en_offs = string_table(en_bytes)
-    if len(en_blob) > 0xFFFF:
-        raise I18nError("more than 64 KB of English text")
     out = []
     for code, path in catalogs().items():
         headers, body = read_po(path)
@@ -806,18 +840,26 @@ def tables(found=None, used=None):
                 continue    # the English is shown anyway
             pairs[ids[key]] = tr
         blob, offs = string_table([pairs.get(i, b"") for i in range(translated)])
-        if len(blob) > 0xFFFF:
-            raise I18nError("%s: more than 64 KB of text" % code)
         out.append((code, name, wide_name, latin_name, "CONFIG_LANG_" + code.upper(), pairs, blob, offs, wide))
     return ids, translated, (en_blob, en_offs), out
 
 
 def lookup(blob, offs, i):
     """The string at number i of one language's table, as core/ui/i18n.c finds it"""
-    s = offs[i // LANG_STRIDE]
-    for _ in range(i % LANG_STRIDE):
-        s = blob.index(b"\0", s) + 1
-    return blob[s:blob.index(b"\0", s)]
+    s, n = offs[i // LANG_STRIDE], i % LANG_STRIDE
+    while True:
+        c = blob[s]
+        if c <= LANG_STRIDE:
+            if n < c:
+                return b""
+            n -= c
+        elif n == 0:
+            if c == LANG_REF:
+                s = blob[s + 1] << 8 | blob[s + 2]
+            return blob[s:blob.index(b"\0", s)]
+        else:
+            n -= 1
+        s = entry_end(blob, s)
 
 
 def tr(ids, translated, english, lang, key):
@@ -838,9 +880,10 @@ def emit_table(lines, code, blob, offs):
     lines.append("static const char lang_%s_text[] =" % code)
     p = 0
     while p < len(blob):
-        e = blob.index(b"\0", p)
-        lines.append("\t%s \"\\0\"" % c_bytes(blob[p:e]))
-        p = e + 1
+        e = entry_end(blob, p)
+        text = blob[p] > LANG_REF
+        lines.append("\t%s%s" % (c_bytes(blob[p:e - 1] if text else blob[p:e]), ' "\\0"' if text else ""))
+        p = e
     lines.append("\t;")
     lines.append("static const lang_table_t lang_%s_table = { lang_%s_off, lang_%s_text };" % (code, code, code))
 
@@ -892,6 +935,7 @@ def generate(out_path, found=None, used=None):
     lines = ["// Generated by tools/i18n.py from the marks in core/ and core/ui/lang/*.po; do not edit", ""]
     langs = [(code, name, wide_name, sw) for code, name, wide_name, _, sw, _, _, _, _ in built]
     lines.append("#define LANG_STRIDE\t%d" % LANG_STRIDE)
+    lines.append("#define LANG_REF\t0x%02X" % LANG_REF)
     lines.append("#if CONFIG_LANG_ANY")
     if used is None:
         lines.append("// English: %d keys, %d bytes of text" % (len(ids), len(english[0])))

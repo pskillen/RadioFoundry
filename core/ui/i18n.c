@@ -2,17 +2,19 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // The language tables (built by tools/i18n.py from the marks in core/ and core/ui/lang/*.po into the build's gen
 // directory) and the lookup. A tr_id_t is a key's number (tr_keys.h): the keys the catalogs translate first, then the
-// ones they never do (TRX). Each table keeps its strings in key order, NUL-terminated, "" for none, and where every
-// LANG_STRIDE-th one starts: a lookup steps over at most LANG_STRIDE - 1 strings. The English table has every key the
-// build compiles (the others are "": a switch that is off leaves its text out); a language's only the translated ones,
-// and one without a translation shows the English
+// ones they never do (TRX). Each table keeps its strings in key order and where every LANG_STRIDE-th one starts, so a
+// lookup steps over at most LANG_STRIDE - 1 entries. An entry is a NUL-terminated string, or LANG_REF and two bytes, the
+// place in the table where the same text already is (the end of a longer string serves too), or a byte n up to
+// LANG_STRIDE: n keys in a row with "". The English table has every key the build compiles (the others are "": a switch
+// that is off leaves its text out); a language's only the translated ones, and one without a translation shows the
+// English
 #include <stddef.h>
 #include <string.h>
 #include "i18n.h"
 
 typedef struct {
 	const uint16_t *off;	// into text, for every LANG_STRIDE-th string
-	const char *text;	// a NUL-terminated string per hash, "" for none
+	const char *text;	// the entries
 } lang_table_t;
 
 typedef struct {
@@ -32,9 +34,22 @@ static uint8_t cur = LANG_DEFAULT;	// until the settings are applied
 static const char *lookup(const lang_table_t *t, tr_id_t id)
 {
 	const char *s = t->text + t->off[id / LANG_STRIDE];
-	for (uint16_t i = (uint16_t)(id % LANG_STRIDE); i > 0; i--)
-		s += strlen(s) + 1u;
-	return s;
+	unsigned n = id % LANG_STRIDE;
+
+	for (;;) {
+		unsigned c = (uint8_t)*s;
+
+		if (c <= LANG_STRIDE) {
+			if (n < c)
+				return "";
+			n -= c;
+			s++;
+			continue;
+		}
+		if (n-- == 0)
+			return c == LANG_REF ? t->text + ((uint8_t)s[1] << 8 | (uint8_t)s[2]) : s;
+		s += c == LANG_REF ? 3 : strlen(s) + 1u;
+	}
 }
 
 const char *tr_en(tr_id_t id)

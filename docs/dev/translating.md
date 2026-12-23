@@ -98,7 +98,8 @@ flags and collects the `TR_<KEY>` names left in the output (a `.tr` file beside 
 | | Comes from |
 |---|---|
 | Key numbers (`tr_keys.h`) | Every key in the source: a key has the same number in every build |
-| Text in the tables | The keys this build compiles. Any other key costs 1 byte per table (its empty string) |
+| Text in the tables | The keys this build compiles. The other keys cost 1 byte per table for each run of them |
+| Text two keys share | Kept once per table: a string that is another one, or the end of one, costs 3 bytes |
 
 The host tests and the simulator build the full tables (`--gen` without `--used`). The catalogs and `--sync`/`--check`
 read the whole source as before: a translator translates every string, built in or not.
@@ -279,7 +280,7 @@ Commit only the English gallery.
 The first language costs the most: the lookup, the English of every key the build compiles in one table (the literals
 it replaces, plus an offset per 8 keys) and the Latin-1 glyphs of every font. Each further language adds only its
 text, about the size of the catalog's translations of those keys, and an offset per 8 keys. A string under a switch
-that is off costs 1 byte per table. Measure a language like any switch
+that is off costs at most 1 byte per table. Measure a language like any switch
 ([building.md](building.md)) and put the bytes in the feature matrix.
 
 ## Translating the web site
