@@ -638,15 +638,7 @@ static void tx_block(const int16_t *mic)
 	}
 	if (g != MICLIMIT_UNITY && !keyup && !muted) {
 		if (!test) {
-			if (!cb_hpf_live) {
-				int32_t sum = 0;
-				for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
-					sum += mic[i];
-				}
-				hpf1_reset(&cb_hpf, (int16_t)(sum / AUDIO_BLOCK_SAMPLES));
-				cb_hpf_live = true;
-			}
-			hpf1_block(&cb_hpf, TX_HPF_K12, mic, scaled, AUDIO_BLOCK_SAMPLES);
+			hpf1_live_block(&cb_hpf, &cb_hpf_live, TX_HPF_K12, mic, scaled, AUDIO_BLOCK_SAMPLES);
 			mic = scaled;
 		}
 		miclimit_block(&cb_limit, g, mic, scaled, AUDIO_BLOCK_SAMPLES);

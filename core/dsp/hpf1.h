@@ -11,6 +11,7 @@
 #ifndef RFOUNDRY_DSP_HPF1_H
 #define RFOUNDRY_DSP_HPF1_H
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "fxp.h"
 
@@ -30,20 +31,11 @@ static inline void hpf1_reset(hpf1_t *f, int16_t x0)
 }
 
 // out[i] = the filtered in[i] (in and out may be the same buffer)
-static inline void hpf1_block(hpf1_t *f, uint16_t k12, const int16_t *in, int16_t *out, unsigned n)
-{
-	int32_t y = f->y, k = k12;
-	int x1 = f->x1;
+void hpf1_block(hpf1_t *f, uint16_t k12, const int16_t *in, int16_t *out, unsigned n);
 
-	for (unsigned i = 0; i < n; i++) {
-		int x = in[i], d = x - x1;
-
-		y = y - ((y * k + (y > 0 ? 4095 : 0)) >> 12) + d * 16 - ((d * k) >> 9);
-		x1 = x;
-		out[i] = fxp_sat16((y + 8) >> 4);
-	}
-	f->y = y;
-	f->x1 = (int16_t)x1;
-}
+// hpf1_block on a stream that can start on a standing offset: with *live false, this block is the first, and the filter
+// starts on its mean (on a sample, the speech on the offset would start it with a step of its own) and sets *live.
+// Returns whether it was the first
+bool hpf1_live_block(hpf1_t *f, bool *live, uint16_t k12, const int16_t *in, int16_t *out, unsigned n);
 
 #endif

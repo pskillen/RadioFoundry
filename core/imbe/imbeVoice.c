@@ -245,17 +245,10 @@ static void tx_block(uint8_t g, const int16_t *mic, int16_t *scaled)
 	if (mic == NULL) {
 		silence(scaled);	// silence, and the filter and the limiter hold their state
 	} else {
-		if (!cb_mic_live) {
-			int32_t sum = 0;
-			for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
-				sum += mic[i];
-			}
-			hpf1_reset(&cb_hpf, (int16_t)(sum / AUDIO_BLOCK_SAMPLES));
-			miclimit_reset(&cb_limit, gain);
-			cb_mic_live = true;
-		}
 		// (in place when scaled is mic: each sample is read before it is written)
-		hpf1_block(&cb_hpf, TX_HPF_K12, mic, scaled, AUDIO_BLOCK_SAMPLES);
+		if (hpf1_live_block(&cb_hpf, &cb_mic_live, TX_HPF_K12, mic, scaled, AUDIO_BLOCK_SAMPLES)) {
+			miclimit_reset(&cb_limit, gain);
+		}
 		if (gain != MICLIMIT_UNITY) {
 			miclimit_block(&cb_limit, gain, scaled, scaled, AUDIO_BLOCK_SAMPLES);
 		}

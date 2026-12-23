@@ -33,6 +33,8 @@ FRAME   := $(CORE)/hotspot/dmrDataFrame.c $(CORE)/dmr/fec/dmrFec.c $(CORE)/dmr/f
 RXSEEN  := $(CORE)/fec/rx_seen.c
 # The CRC-CCITT DMR shares with P25 and YSF (core/fec/crc16.c): every test with DMR's CRC users and without $(FEC)
 CRC16   := $(CORE)/fec/crc16.c
+# The microphone's high-pass and gain limiter, which the DMR, full-rate and M17 voice paths share
+MICPCM  := $(CORE)/dsp/miclimit.c $(CORE)/dsp/hpf1.c
 
 TSHARK  ?= $(firstword $(wildcard /Applications/Wireshark*.app/Contents/MacOS/tshark) $(shell command -v tshark))
 
@@ -362,14 +364,14 @@ p25p2Test: p25p2Test.c $(P25P2) $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/a
 
 # The full-rate voice path: engine frames through the full-rate decoder to PCM blocks (core/imbe/imbeVoice.c)
 TESTS   += imbeVoiceTest
-imbeVoiceTest: imbeVoiceTest.c $(CORE)/imbe/imbeVoice.c $(CORE)/imbe/imbeVoice.h $(MBE) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/miclimit.h \
+imbeVoiceTest: imbeVoiceTest.c $(MICPCM) $(CORE)/imbe/imbeVoice.c $(CORE)/imbe/imbeVoice.h $(MBE) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/miclimit.h \
                voiceLevel.h $(VOICE)/test_transmission.pcm
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_IMBE=1 -DVOICE_PCM=\"$(VOICE)/test_transmission.pcm\" -o $@ \
-		imbeVoiceTest.c $(CORE)/imbe/imbeVoice.c $(MBE) -lm
+		imbeVoiceTest.c $(CORE)/imbe/imbeVoice.c $(MICPCM) $(MBE) -lm
 
 # M17 voice through the RX and TX PCM callbacks, with fake codecs
 TESTS   += m17VoiceTest m17VoiceTxTest
-M17VOICE_TEST_SRC := m17VoiceTest.c $(CORE)/m17/m17Voice.c $(CORE)/m17/m17_rx.c $(M17FEC) $(CORE)/m17/m17_air.c \
+M17VOICE_TEST_SRC := m17VoiceTest.c $(MICPCM) $(CORE)/m17/m17Voice.c $(CORE)/m17/m17_rx.c $(M17FEC) $(CORE)/m17/m17_air.c \
                      $(CORE)/m17/m17_bert.c $(CORE)/air/air_framer.c $(CORE)/debuglink/debuglink_view_m17_rx.c \
                      $(CORE)/debuglink/dl_fmt.c
 m17VoiceTest: M17VOICE_TEST_FLAGS = -DC2FX_NO_ENCODER
@@ -384,7 +386,7 @@ m17VoiceTest m17VoiceTxTest: $(M17VOICE_TEST_SRC) $(wildcard $(CORE)/m17/*.h) $(
 
 # M17 TX with the real c2fx encoder: speech on a large DC offset through the TX high-pass (core/m17/m17Voice.c)
 TESTS   += m17VoiceHpfTest
-M17HPF_TEST_SRC := m17VoiceHpfTest.c $(CORE)/m17/m17Voice.c $(CORE)/m17/m17_rx.c $(M17FEC) $(CORE)/radio/mic_gain.c
+M17HPF_TEST_SRC := m17VoiceHpfTest.c $(MICPCM) $(CORE)/m17/m17Voice.c $(CORE)/m17/m17_rx.c $(M17FEC) $(CORE)/radio/mic_gain.c
 m17VoiceHpfTest: $(M17HPF_TEST_SRC) $(wildcard $(CORE)/m17/*.h) $(CORE)/dsp/hpf1.h $(CORE)/radio/mic_gain.h \
                  $(CORE)/dsp/miclimit.h $(M17_CODEC_SRC) $(M17_CODEC_ENC_SRC) $(M17_CODEC_DSP) \
                  $(VOICE)/test_transmission.pcm voiceLevel.h
@@ -395,7 +397,7 @@ m17VoiceHpfTest: $(M17HPF_TEST_SRC) $(wildcard $(CORE)/m17/*.h) $(CORE)/dsp/hpf1
 
 # A beep while M17 voice owns the PCM stream: mixed in, and the stream stays M17's (core/radio/beep.c)
 TESTS   += m17VoiceBeepTest
-M17BEEP_TEST_SRC := m17VoiceBeepTest.c $(CORE)/m17/m17Voice.c $(CORE)/m17/m17_rx.c $(M17FEC) $(CORE)/radio/beep.c \
+M17BEEP_TEST_SRC := m17VoiceBeepTest.c $(MICPCM) $(CORE)/m17/m17Voice.c $(CORE)/m17/m17_rx.c $(M17FEC) $(CORE)/radio/beep.c \
                     $(CORE)/radio/mic_gain.c
 m17VoiceBeepTest: $(M17BEEP_TEST_SRC) $(wildcard $(CORE)/m17/*.h) $(CORE)/radio/beep.h $(CORE)/radio/mic_gain.h \
                   $(CORE)/dsp/miclimit.h $(M17_CODEC_DIR)/include/c2fx.h
@@ -580,7 +582,7 @@ T3RADIO := $(CORE)/radio/radio_trunk.c $(CORE)/radio/radio_trunk_cp.c $(CORE)/co
            $(CORE)/dmr/trunk/t3_plan.c sim/codeplug_copy_stub.c $(RXSEEN)
 # With the DMR call stack, the AMBE voice glue and the simulated modem behind board.dmr
 RFEAT   := $(CORE)/radio/scan.c $(CORE)/radio/beep.c $(CORE)/radio/spk_aux.c $(CORE)/radio/sigtone.c $(CORE)/radio/battery.c $(CORE)/radio/thermal.c $(CORE)/app/temp.c $(CORE)/radio/roam.c $(CORE)/radio/radio_am.c $(CORE)/radio/radio_bcast.c \
-           $(CORE)/radio/vibe.c $(CORE)/radio/mic_gain.c $(CORE)/radio/ref_trim.c $(CORE)/radio/speaker_out.c $(CORE)/radio/pa_keyup.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_shift.c \
+           $(CORE)/radio/vibe.c $(CORE)/radio/mic_gain.c $(MICPCM) $(CORE)/radio/ref_trim.c $(CORE)/radio/speaker_out.c $(CORE)/radio/pa_keyup.c $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_shift.c \
            $(CORE)/codeplug/zone_settle.c \
            $(CORE)/radio/radio_sfr.c $(CORE)/radio/radio_cwid.c $(CORE)/radio/tx_limit.c $(T3RADIO)
 RCORE   := radioCoreTest.c $(CORE)/radio/radio_sm.c $(CORE)/codeplug/codeplug_keys.c $(CORE)/radio/tones.c $(RFEAT) $(CORE)/dmr/call/dmr_call.c $(CORE)/dmr/fec/dmrCach.c \
@@ -711,7 +713,7 @@ m17LendTestDecoder4504 m17LendTestEncoder5392 m17LendTestStatic: m17LendTest.c m
                        $(M17_CODEC_HEADERS)/c2fx.h $(M17_CODEC_HEADERS)/c2fx_types.h $(CORE)/debuglink/debuglink_m17_bench.h
 	$(CC) $(CFLAGS) $(M17MSG_FLAGS) -I$(M17_CODEC_HEADERS) $(M17_LEND_FLAGS) -DCONFIG_AM_RX=0 -DCONFIG_BCAST_FM=0 \
 		-DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_M17_VOICE=1 \
-		-o $@ m17LendTest.c $(M17RX) $(CORE)/m17/m17Voice.c -lm
+		-o $@ m17LendTest.c $(M17RX) $(CORE)/m17/m17Voice.c $(MICPCM) -lm
 
 # M17 message state tests include the radio core test harness.
 TESTS   += m17MessageRadioTest
@@ -930,8 +932,8 @@ tapStreamTest: tapStreamTest.c $(ROOT)/drivers/audio/tap_stream/tap_stream_dsp.c
 	$(CC) $(CFLAGS) -I$(ROOT)/drivers -Wshadow -o $@ tapStreamTest.c $(ROOT)/drivers/audio/tap_stream/tap_stream_dsp.c -lm
 # The mic gain and peak limiter before a vocoder's encoder (core/dsp/miclimit.h): DMR's
 TESTS   += miclimitTest
-miclimitTest: miclimitTest.c $(CORE)/dsp/miclimit.h
-	$(CC) $(CFLAGS) -Wshadow -o $@ miclimitTest.c -lm
+miclimitTest: miclimitTest.c $(MICPCM) $(CORE)/dsp/miclimit.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ miclimitTest.c $(MICPCM) -lm
 
 # The battery average and charge estimate the radios share (drivers/power/battery)
 TESTS   += batteryTest
@@ -1363,15 +1365,15 @@ TESTS   += ambeFecTest ambeVoiceTest ambeVoiceCaptureTest
 ambeFecTest: ambeFecTest.c $(CORE)/dmr/ambe/ambeFec.c $(CORE)/dmr/ambe/ambeFec.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ ambeFecTest.c $(CORE)/dmr/ambe/ambeFec.c
 
-ambeVoiceTest: ambeVoiceTest.c $(CORE)/dsp/hpf1.h $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
+ambeVoiceTest: ambeVoiceTest.c $(MICPCM) $(CORE)/dsp/hpf1.h $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
 	       $(ROOT)/drivers/vocoder/ambe2_flags.h $(ROOT)/hal/hal_vocoder.h $(CORE)/dsp/miclimit.h voiceLevel.h \
 	       $(VOICE)/test_transmission.pcm
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DVOICE_PCM=\"$(VOICE)/test_transmission.pcm\" -o $@ ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c $(CORE)/dmr/ambe/ambeFec.c -lm
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DVOICE_PCM=\"$(VOICE)/test_transmission.pcm\" -o $@ ambeVoiceTest.c $(MICPCM) $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c $(CORE)/dmr/ambe/ambeFec.c -lm
 # The same with the voice capture built (CONFIG_VOICE_CAPTURE)
-ambeVoiceCaptureTest: ambeVoiceTest.c $(CORE)/dsp/hpf1.h $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
+ambeVoiceCaptureTest: ambeVoiceTest.c $(MICPCM) $(CORE)/dsp/hpf1.h $(CORE)/dmr/ambe/ambeVoice.c $(CORE)/dmr/ambe/ambeVoice.h $(CORE)/dmr/ambe/ambeFec.c \
 	       $(ROOT)/drivers/vocoder/ambe2_flags.h $(ROOT)/hal/hal_vocoder.h $(CORE)/dsp/miclimit.h voiceLevel.h \
 	       $(VOICE)/test_transmission.pcm
-	$(CC) $(CFLAGS) -DCONFIG_VOICE_CAPTURE=1 -I$(ROOT)/hal -Wshadow -DVOICE_PCM=\"$(VOICE)/test_transmission.pcm\" -o $@ ambeVoiceTest.c $(CORE)/dmr/ambe/ambeVoice.c \
+	$(CC) $(CFLAGS) -DCONFIG_VOICE_CAPTURE=1 -I$(ROOT)/hal -Wshadow -DVOICE_PCM=\"$(VOICE)/test_transmission.pcm\" -o $@ ambeVoiceTest.c $(MICPCM) $(CORE)/dmr/ambe/ambeVoice.c \
 	      $(CORE)/radio/sigtone.c $(CORE)/radio/beep.c $(CORE)/dmr/ambe/ambeFec.c -lm
 
 # DMR AES-256 voice decryption (core/dmr/dmrAes.c): FIPS-197, the MI words, a captured test call, the hook
@@ -1385,9 +1387,9 @@ run-aes: dmrAesTest
 
 # The mic gain setting (core/radio/mic_gain.c): to the board's hook or to DMR's and P25's sample scaling, never both
 TESTS   += micGainTest
-micGainTest: micGainTest.c $(CORE)/radio/mic_gain.c $(CORE)/radio/mic_gain.h $(ROOT)/hal/hal_radio.h \
+micGainTest: micGainTest.c $(MICPCM) $(CORE)/radio/mic_gain.c $(CORE)/radio/mic_gain.h $(ROOT)/hal/hal_radio.h \
              $(CORE)/dsp/miclimit.h $(CORE)/imbe/imbeVoice.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_IMBE=1 -o $@ micGainTest.c $(CORE)/radio/mic_gain.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -DCONFIG_IMBE=1 -o $@ micGainTest.c $(MICPCM) $(CORE)/radio/mic_gain.c
 
 # The debug link's Tier III view sections (core/debuglink/debuglink_t3.c): each fits a reply at its widest
 TESTS   += t3ViewTest
