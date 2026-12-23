@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Debug link packet view keys and RADIO op 44 cmd 4 (host, no RTOS).
+// Debug link packet view keys and RADIO op 46 cmd 4 (host, no RTOS).
 #define main radio_core_common_tests
 #include "radioCoreTest.c"
 #undef main

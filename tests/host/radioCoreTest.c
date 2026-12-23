@@ -8285,7 +8285,7 @@ static void test_tx_limit_op(void)
 	CHECK(!l.on && tx_limit_allows(461475000u));
 }
 
-// RADIO op 45, the over-temperature test hook: a value in place of the sensor (here the board has none) until cleared,
+// RADIO op 47, the over-temperature test hook: a value in place of the sensor (here the board has none) until cleared,
 // (radio-features.md 5.8)
 static void test_thermal_op(void)
 {
@@ -15603,7 +15603,7 @@ static void test_air_ops_m17(void)
 	CHECK(debuglink_radio_feature_op(DL_OP_M17, (const uint8_t[]){ 3 }, 1) == DL_ST_OK);
 	run(800);
 	CHECK(sm.view.state == RS_IDLE && !hw.keyed);
-	// Op 44: settings, then BERT. A blank callsign still refuses voice and still sends BERT
+	// Op 46: settings, then BERT. A blank callsign still refuses voice and still sends BERT
 	CHECK(debuglink_is_feature_op(DL_OP_M17));
 	CHECK(debuglink_radio_feature_op(DL_OP_M17, (const uint8_t[]){ 0, 16 }, 2) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_M17, (const uint8_t[]){

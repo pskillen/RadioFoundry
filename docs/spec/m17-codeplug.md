@@ -34,7 +34,7 @@ An absent, empty or invalid record uses the fallback in 1.2. Readers ignore byte
 
 On the radio, **Settings > My radio > M17 callsign** edits this field. The editor accepts the alphabet above, folds
 lower case, and refuses any other character without writing. An empty field clears the record. The write is a
-10-byte prefix (`CODEPLUG_KV_HEAD`): bytes after the first 10 stay. A callsign set through debug link operation 44
+10-byte prefix (`CODEPLUG_KV_HEAD`): bytes after the first 10 stay. A callsign set through debug link operation 46
 is left in RAM until restart. After a successful write the radio applies its settings again, so an empty session
 callsign picks up the record or the fallback while the radio is idle. A failed write leaves the record as it was.
 
@@ -45,7 +45,7 @@ leading spaces, take the text up to the first space or `-`, and convert it to up
 that APRS uses. Validate the result by 1.1 without applying APRS's callsign-shape check.
 
 If the result is invalid, the radio has no callsign and refuses M17 voice and packet transmissions. BERT can still
-transmit ([m17.md](m17.md) 8.1). A callsign set through debug link operation 44 takes precedence over the record
+transmit ([m17.md](m17.md) 8.1). A callsign set through debug link operation 46 takes precedence over the record
 and the fallback until restart. That override is stored in RAM ([debuglink.md](debuglink.md#38-radio)).
 
 ## 2. Conventional channel (kind 6)
