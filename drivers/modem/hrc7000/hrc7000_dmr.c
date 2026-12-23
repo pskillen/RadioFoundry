@@ -1329,28 +1329,22 @@ void hrc7000_dmr_tx_listen(hrc7000_dmr_t *e)
 	unlock(e);
 }
 
-// One byte the engine sets and clears under its lock: read without it
-bool hrc7000_dmr_tx_listening(const hrc7000_dmr_t *e)
-{
-	return e->tx_listen;
-}
-
 bool hrc7000_dmr_tx_last_out(const hrc7000_dmr_t *e)
 {
+	bool last = e->tx_state == TXS_IDLE || e->tx_state == TXS_DRAIN;
+	if (e->tx_state == TXS_RUN && e->tx_our_next) {
+		// The TX off can come just before the tick that starts the drain. tx_our_next: the burst armed last has gone,
+		// and that tick decides. It sends silence or the header again for a voice call with nothing queued (tx_tick).
+		// No test for a burst sent at all: only a burst's TX off asks
+		bool repeats = e->last_kind == DMR_BURST_VOICE || e->last_kind == DMR_BURST_VOICE_LC_HEADER ||
+			       e->last_kind == DMR_BURST_PI_HEADER;
+		last = e->tx_abort_req || (e->txq_head == e->txq_tail && (e->tx_end_req || !repeats));
+	}
 #if defined(CONFIG_HOTSPOT_SPLIT) && CONFIG_HOTSPOT_SPLIT
-	if (e->bs != NULL) {
-		return !hrc7000_bs_keyed(e);	// keyed once: its TX off is its end
-	}
+	// The BS outbound runs with tx_state idle and keys once: its TX off is its end
+	last = last && !hrc7000_bs_keyed(e);
 #endif
-	if (e->tx_state != TXS_RUN) {
-		return e->tx_state == TXS_IDLE || e->tx_state == TXS_DRAIN;
-	}
-	// The TX off can come just before the tick that starts the drain. tx_our_next: the burst armed last has gone, and
-	// that tick decides. It sends silence or the header again for a voice call with nothing queued (tx_tick)
-	bool repeats = e->last_kind == DMR_BURST_VOICE || e->last_kind == DMR_BURST_VOICE_LC_HEADER ||
-		       e->last_kind == DMR_BURST_PI_HEADER;
-	return e->tx_our_next && e->tx_any &&
-	       (e->tx_abort_req || (txq_count(e) == 0 && (e->tx_end_req || !repeats)));
+	return last;
 }
 
 bool hrc7000_dmr_tx_queue(hrc7000_dmr_t *e, const dmr_tx_burst_t *b)

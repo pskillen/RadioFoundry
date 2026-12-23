@@ -392,16 +392,15 @@ void hrc_dmr_rx_restart(void)
 	hrc7000_dmr_rx_restart(&eng);
 }
 
+// These two need no test for an air interface session or for DMR being off: the engine is halted then, so it is idle
+// and doesn't listen. A session's transmission keys once, and its TX off is its end
 bool hrc_dmr_tx_listening(void)
 {
-	return !AIR_ON() && hrc7000_dmr_tx_listening(&eng);
+	return hrc7000_dmr_tx_listening(&eng);
 }
 
 bool hrc_dmr_tx_last_out(void)
 {
-	if (!active || AIR_ON()) {
-		return true;	// an air interface transmission keys once: its TX off is its end
-	}
 	uint32_t s = hrc_irq_save();	// against a slot tick
 	bool last = hrc7000_dmr_tx_last_out(&eng);
 	hrc_irq_restore(s);
