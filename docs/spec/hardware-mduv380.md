@@ -69,6 +69,11 @@ A 144 MHz build has the over-temperature monitor, which this radio's 72 MHz imag
 (`boards/mduv380/config.mk`). The default features don't fit beside it, so the build leaves something else out, for
 example P25 Phase 2: `make BOARD=mduv380 STM32_SYSCLK_MHZ=144 CONFIG_P25_PHASE2=n`.
 
+M17 voice needs the 144 MHz profile here as on the DM-1701: the voice codec's decode doesn't keep up at 72 MHz on this
+processor (hardware-dm1701.md 1.2.1). `CONFIG_M17_VOICE=y` doesn't select the profile on this radio, so give it on the
+command line. This build fits, with the features it leaves out, and is untested on the radio: `make BOARD=mduv380
+CONFIG_M17=y CONFIG_M17_VOICE=y STM32_SYSCLK_MHZ=144 CONFIG_YSF=n CONFIG_P25_TRUNK=n CONFIG_P25_PHASE2=n`.
+
 The vendor clock library assumes a 12 MHz crystal (SYSCLK 108 MHz, APB2 108 MHz, APB1 54 MHz); the real clocks are the
 72 / 72 / 36 MHz above. Only the I2C setup (it asks for 100 kHz, which comes out near 66.7 kHz on the real APB1) and
 the GPS UART use the library's numbers; the timers use fixed constants (images). The GPS consequence is in section 9.

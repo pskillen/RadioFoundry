@@ -37,8 +37,7 @@ BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
 BOARD_NOT_WRITTEN += BT_HOSTLINK	# no Bluetooth serial link is given as the host link's second port
 BOARD_NOT_WRITTEN += BT_AUDIO	# no hands-free audio path is switched to a Bluetooth module
 
-# Static Codec 2 storage fits the maximal voice build with DMR Tier III and P25 trunking off (with upstream's power
-# levels in watts it was 2.7 KB over with P25 trunking on; 14 KB free without)
+# Static Codec 2 storage fits the maximal voice build with DMR Tier III and P25 trunking off (about 10 KB free)
 MAXIMAL_M17_VARS := CONFIG_DMR_TRUNK=n CONFIG_DMR_TRUNK_TX=n CONFIG_DMR_TRUNK_SUPL=n CONFIG_DMR_TRUNK_GW=n \
 	CONFIG_P25_TRUNK=n CONFIG_P25_PHASE2=n
 BOARD_UNSUPPORTED += SPEAKER_SELECT	# no speaker besides the one in the radio
