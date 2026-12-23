@@ -893,23 +893,25 @@ static void test_fm_tx(void)
 	CHECK(chip.protocol_errors == 0);
 }
 
-// DMR transmit 0x40: the default set-up's base plus the calibration byte, a sum; set-up B has no word, and nothing is
-// written
+// DMR transmit 0x40: the default set-up's base plus the calibration byte, a sum; set-up B has no word. Asking writes
+// nothing. The band word goes back with one frame: no tune, no state
 static void test_dmr_tx_cal(void)
 {
 	fd6818_t dev;
 	reset_chip();
 	fd6818_attach(&dev, bus());
-	chip.regs[0x40] = 0x39F0;
-	CHECK(fd6818_dmr_tx_cal(&dev, 0x52) == 0x34D2 && chip.regs[0x40] == 0x34D2);
-	CHECK(fd6818_dmr_tx_cal(&dev, 0x90) == 0x3510 && chip.regs[0x40] == 0x3510);
-	fd6818_set_freq(&dev, 438000000u);	// a retune puts the band word back
-	CHECK(chip.regs[0x40] != 0x3510);
+	fd6818_set_freq(&dev, 438000000u);
+	CHECK(chip.regs[0x40] == 0x39F0);
+	int n = chip.n;
+	CHECK(fd6818_dmr_tx_cal(&dev, 0x52) == 0x34D2 && fd6818_dmr_tx_cal(&dev, 0x90) == 0x3510 && chip.n == n);
+	fd6818_write(&dev, FD6818_REG_BAND_B, 0x3510);
+	fd6818_band_word(&dev);
+	CHECK(chip.regs[0x40] == 0x39F0 && chip.n == n + 2);
 
 	reset_chip();
 	fd6818_attach_variant(&dev, bus(), &fd6818_variant_b);
 	chip.regs[0x40] = 0x34F0;
-	int n = chip.n;
+	n = chip.n;
 	CHECK(fd6818_dmr_tx_cal(&dev, 0x52) == 0 && chip.n == n && chip.regs[0x40] == 0x34F0);
 	CHECK(fd6818_variant_b_dmr6943.r40_dmr_tx == 0);
 	CHECK(chip.protocol_errors == 0);

@@ -18,6 +18,15 @@ static uint32_t dac;
 static uint16_t af, adc, bandwidth;
 static uint32_t regs[C7_RF_MODE / 4u + 1u];
 static bool end_beep, amplifier;
+static struct {
+	uint16_t r40, taken;	// FD6818 0x40, and the word in it at the last state entry (it acts there)
+	unsigned tunes, states, r40_writes;
+	bool tx;
+} chip;
+#define BAND_WORD	0x39F0u
+#define TX_WORD		0x34D2u
+// The radio never receives (the LNA on) on 0x40's TX word
+#define RECEIVING()	(lna_uhf && !chip.tx && chip.r40 == BAND_WORD && chip.taken == BAND_WORD)
 static bool lna_uhf, tx_last, tx_listening;	// tx_last: no burst left to send (hrc7000DmrTest has the engine's)
 
 void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t next)
@@ -39,6 +48,11 @@ void fd6818_write(fd6818_t *dev, uint8_t reg, uint16_t val)
 		assert(val == FD_RX_GATE_OPEN || val == FD_RX_GATE_CLOSED);
 		return;
 	}
+	if (reg == FD6818_REG_BAND_B) {
+		chip.r40 = val;
+		chip.r40_writes++;
+		return;
+	}
 	assert(reg == 0x48 || (rf_b && (reg == FD_REG_CSS_A || reg == FD_REG_CSS_B)));
 }
 void fd6818_rx_sleep(fd6818_t *dev, bool sleep, fd6818_mode_t m) {}
@@ -54,7 +68,29 @@ void hrc_pin_write(uint8_t pin, bool level)
 		lna_uhf = level;
 	}
 }
-void fd6818_dmr_burst_at(fd6818_t *dev, bool tx, uint16_t bw, uint32_t hz) {}
+static void enter_state(bool tx)
+{
+	chip.states++;
+	chip.tx = tx;
+	chip.taken = chip.r40;
+}
+
+void fd6818_band_word(fd6818_t *dev) { fd6818_write(dev, FD6818_REG_BAND_B, BAND_WORD); }
+uint16_t fd6818_dmr_tx_cal(const fd6818_t *dev, uint8_t cal) { return rf_b ? 0u : TX_WORD; }
+void fd6818_set_freq(fd6818_t *dev, uint32_t hz)
+{
+	fd6818_band_word(dev);
+	dev->freq_10hz = (hz + 5u) / 10u;
+	chip.tunes++;
+}
+void fd6818_set_state(fd6818_t *dev, uint16_t state) { enter_state(state == FD6818_STATE_TX); }
+void fd6818_dmr_burst_at(fd6818_t *dev, bool tx, uint16_t bw, uint32_t hz)
+{
+	if ((hz + 5u) / 10u != dev->freq_10hz) {
+		fd6818_set_freq(dev, hz);
+	}
+	enter_state(tx);
+}
 void fd6818_tx_audio(fd6818_t *dev, bool on) {}
 bool hrc_dmr_tx_last_out(void) { return tx_last; }
 bool hrc_dmr_tx_listening(void) { return tx_listening; }
@@ -71,6 +107,25 @@ void hrc_pin_in(uint8_t pin) {}
 void hrc_pin_out(uint8_t pin, bool on) {}
 uint32_t hal_millis(void) { return 0; }
 uint16_t hrc_adc_read(uint8_t ch) { assert(ch == KNOB_ADC_CH); return adc; }
+
+// What tx() and rx_tune() call and these tests don't look at
+static const band_t test_bands[] = { { .lo_hz = 400000000, .hi_hz = 480000000, .tx = true } };
+const board_t board = { .bands = test_bands, .band_count = 1, .power_count = 1 };
+bool bf_cal_valid(void) { return true; }
+uint8_t bf_cal_tx_byte(uint32_t hz, bf_cal_row_t row) { return 0; }
+uint16_t bf_cal_power_level(uint32_t hz, uint8_t level) { return 1000; }
+void pa_keyup_select(const pa_keyup_cfg_t *defaults) {}
+pa_keyup_t pa_keyup_plan(uint16_t d, uint16_t top, uint16_t ref) { return (pa_keyup_t){ 0 }; }
+void hrc_rfburst_arm(void) {}
+void hal_delay_ms(uint32_t ms) {}
+void fd6818_set_rx_tone(fd6818_t *dev, fd6818_tone_t type, uint16_t value) {}
+void fd6818_set_am(fd6818_t *dev, bool on) {}
+void fd6818_fm_tx_prepare(fd6818_t *dev) {}
+void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal) {}
+void hrc7000_set_subtone(hrc7000_t *d, bool on, hrc7000_tone_t type, uint16_t value) {}
+void hrc7000_fm_tx(hrc7000_t *d, bool wide) {}
+void hrc7000_fm_rx(hrc7000_t *d, bool wide) {}
+void hrc7000_tx_tone_side(hrc7000_t *d, bool on) {}
 
 static void test_mode_change(void)
 {
@@ -264,6 +319,99 @@ static void test_burst_lna(void)
 	assert(!lna_uhf);
 }
 
+static void keyed(uint32_t hz)
+{
+	chip.r40_writes = chip.tunes = chip.states = 0;
+	tx_last = tx_listening = false;
+	assert(tx(hz, RADIO_BW_12K5, 1, NULL));
+	assert(RECEIVING());	// a hotspot keys to listen
+	chip.r40_writes = 0;
+}
+
+static void burst(bool last)
+{
+	burst_on(no_wait, no_wait);
+	assert(!lna_uhf && chip.tx && chip.taken == (rf_b ? BAND_WORD : TX_WORD));
+	tx_last = last;
+	burst_off(no_wait);
+	assert(!chip.tx);
+}
+
+// 0x40 through a DMR transmission (hardware-dm32.md 8.3): the bursts on the TX word, all receiving on the band word,
+// and nothing set up again at the end (gotchas 3.14)
+static void test_burst_band_word(void)
+{
+	const uint32_t ch = 438800000, split = 431200000;
+	set_mode(RADIO_MODE_FM);
+	set_mode(RADIO_MODE_DMR);
+	assert(rx(ch, RADIO_BW_12K5, NULL) && RECEIVING());
+
+	// It doesn't listen: the TX word written once, the band word once after the last burst
+	keyed(ch);
+	burst(false);
+	burst(false);
+	assert(chip.r40_writes == 1 && !lna_uhf);
+	burst(true);
+	assert(chip.r40_writes == 2 && RECEIVING());
+	chip.tunes = chip.states = 0;
+	tx_done();
+	dmr_board.tx_end();
+	assert(chip.tunes == 0 && chip.states == 0 && chip.r40_writes == 2 && RECEIVING() && !transmitting);
+
+	// Ended after a burst's TX off (an abort): the band word goes back then, with no tune
+	for (unsigned hook = 0; hook < 2; hook++) {
+		keyed(ch);
+		burst(false);
+		assert(!lna_uhf);
+		chip.tunes = 0;
+		if (hook) {
+			tx_done();
+			assert(RECEIVING());
+		}
+		dmr_board.tx_end();	// ... or here, with TX_DONE lost
+		assert(chip.tunes == 0 && RECEIVING());
+	}
+
+	// It listens between its bursts
+	keyed(ch);
+	tx_listening = true;
+	burst(false);
+	assert(RECEIVING());
+	burst(false);
+	assert(RECEIVING());
+	burst(true);
+	assert(RECEIVING());
+	dmr_board.tx_end();
+
+	// A split channel: each burst's retune writes the band word, and the TX word follows it
+	for (unsigned listen = 0; listen < 2; listen++) {
+		keyed(split);
+		tx_listening = listen;
+		burst(false);
+		assert(fd.freq_10hz == ch / 10u && chip.r40 == BAND_WORD && lna_uhf == listen);
+		burst(true);
+		assert(fd.freq_10hz == ch / 10u && RECEIVING());
+		chip.tunes = chip.states = 0;
+		dmr_board.tx_end();
+		assert(chip.tunes == 0 && chip.states == 0 && RECEIVING());
+	}
+
+	// Unkeyed between bursts: a full set-up
+	keyed(ch);
+	burst(false);
+	tx_off();
+	assert(RECEIVING());
+
+	// Set-up B: no TX word
+	rf_b = true;
+	keyed(ch);
+	burst(false);
+	burst(true);
+	assert(chip.r40_writes == 0 && RECEIVING());
+	dmr_board.tx_end();
+	rf_b = false;
+}
+
 int main(void)
 {
 	test_mode_change();
@@ -271,6 +419,7 @@ int main(void)
 	test_volume_knob();
 	test_receive_filter();
 	test_burst_lna();
-	puts("receiveControlTest: mode change, APRS receive mute, volume knob, receive filter and burst LNA passed");
+	test_burst_band_word();
+	puts("receiveControlTest: mode change, APRS receive mute, volume knob, receive filter, burst LNA and band word passed");
 	return 0;
 }

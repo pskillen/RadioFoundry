@@ -248,10 +248,13 @@ uint8_t fd6818_detect(fd6818_t *dev, rfbus_t *bus, const fd6818_variant_t *const
 void fd6818_fm_tx_prepare(fd6818_t *dev);
 // FM transmit 0x40: the variant's r40_tx plus the band's calibration byte, after fd6818_fm_tx_prepare
 void fd6818_fm_tx_cal(fd6818_t *dev, uint8_t cal);
-// DMR transmit 0x40 at key-up: the variant's r40_dmr_tx plus the band's calibration byte. Returns the word written, 0
-// when the variant has none (0x40 keeps its band word). A retune writes the band word: a burst's retune to the TX
-// frequency writes this word again after it, and the next receive tune puts the band word back
-uint16_t fd6818_dmr_tx_cal(fd6818_t *dev, uint8_t cal);
+// DMR transmit 0x40: the variant's r40_dmr_tx plus the band's calibration byte, 0 when the variant has none (0x40 keeps
+// its band word). Writes nothing: the board writes the word before a burst's switch to TX, after any retune (a retune
+// writes the band word), and has the band word back before the chip receives again
+uint16_t fd6818_dmr_tx_cal(const fd6818_t *dev, uint8_t cal);
+// 0x40 back on the tuned frequency's band word, without a retune. Before the switch to RX: a register change acts at the
+// next state entry (gotchas 3.17)
+void fd6818_band_word(fd6818_t *dev);
 // 0x50 TX audio: unmuted after each switch to TX in FM (and every DMR burst where the set-up wants it), muted when the
 // transmission ends
 void fd6818_tx_audio(fd6818_t *dev, bool on);
