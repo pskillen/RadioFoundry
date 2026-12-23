@@ -3,6 +3,7 @@
 // Run the board's mode switch with a beep completion injected immediately after the RF table writes register 0x47.
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "platform.h"
 #include "dm32.h"
 
@@ -31,6 +32,24 @@ static struct {
 #define RECEIVING()	(lna_uhf && !chip.tx && chip.r40 == BAND_WORD && chip.taken == BAND_WORD)
 static bool lna_uhf, tx_last, tx_listening;	// tx_last: no burst left to send (hrc7000DmrTest has the engine's)
 
+// What the radio did to the FD6818 and the UHF LNA, in order (test_dmr_only)
+static char trace[512];
+static size_t trace_n;
+static void note(const char *what, unsigned value)
+{
+	if (trace_n + 16u < sizeof(trace)) {
+		trace_n += (size_t)snprintf(trace + trace_n, sizeof(trace) - trace_n, "%s%X ", what, value);
+	}
+}
+static void trace_clear(void) { trace_n = 0; trace[0] = '\0'; }
+#define TRACE_IS(want) \
+	do { \
+		if (strcmp(trace, want) != 0) { \
+			fprintf(stderr, "line %d: got \"%s\", want \"%s\"\n", __LINE__, trace, want); \
+			assert(!"trace"); \
+		} \
+	} while (0)
+
 void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t next)
 {
 	uint16_t table_af = next == FD6818_MODE_DMR ? 0x6943 : 0x6042;
@@ -43,7 +62,7 @@ void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t next)
 	}
 }
 
-void fd6818_set_bandwidth(fd6818_t *dev, uint16_t word) { dev->bw_reg = bandwidth = word; }
+void fd6818_set_bandwidth(fd6818_t *dev, uint16_t word) { note("bw=", word); dev->bw_reg = bandwidth = word; }
 void fd6818_set_air(fd6818_t *dev, fd6818_air_t air) { dev->air = (uint8_t)air; }
 uint16_t fd6818_dmr_bw(const fd6818_t *dev)
 {
@@ -57,6 +76,7 @@ void fd6818_write(fd6818_t *dev, uint8_t reg, uint16_t val)
 		return;
 	}
 	if (reg == FD6818_REG_BAND_B) {
+		note("40=", val);
 		chip.r40 = val;
 		chip.r40_writes++;
 		return;
@@ -74,10 +94,12 @@ void hrc_pin_write(uint8_t pin, bool level)
 		amplifier = level;
 	} else if (pin == PIN_UHF_LNA) {
 		lna_uhf = level;
+		note("lna=", level);
 	}
 }
 static void enter_state(bool tx)
 {
+	note("tx=", tx);
 	chip.states++;
 	chip.tx = tx;
 	chip.taken = chip.r40;
@@ -87,6 +109,7 @@ void fd6818_band_word(fd6818_t *dev) { fd6818_write(dev, FD6818_REG_BAND_B, BAND
 uint16_t fd6818_dmr_tx_cal(const fd6818_t *dev, uint8_t cal) { return rf_b ? 0u : TX_WORD; }
 void fd6818_set_freq(fd6818_t *dev, uint32_t hz)
 {
+	note("freq=", hz);
 	fd6818_band_word(dev);
 	dev->freq_10hz = (hz + 5u) / 10u;
 	chip.tunes++;
@@ -99,7 +122,7 @@ void fd6818_dmr_burst_at(fd6818_t *dev, bool tx, uint16_t bw, uint32_t hz)
 	}
 	enter_state(tx);
 }
-void fd6818_tx_audio(fd6818_t *dev, bool on) {}
+void fd6818_tx_audio(fd6818_t *dev, bool on) { note("audio=", on); }
 bool hrc_dmr_tx_last_out(void) { return tx_last; }
 bool hrc_dmr_tx_listening(void) { return tx_listening; }
 void hrc_dac_b_power(bool on) {}
@@ -444,6 +467,110 @@ static void test_burst_band_word(void)
 	rf_b = false;
 }
 
+#define DAC_CTL		regs[C7_DAC_CONTROL / 4u]
+#define DAC_MAIN	0x8000001Bu	// power-on's, kept by FM, P25 and NXDN
+#define DAC_DMR		0x80000000u
+
+// One keyed DMR transmission of two bursts on set-up A or B: the TX word, the muted TX audio and the LNA off between
+// the bursts
+static void dmr_transmission(uint32_t ch)
+{
+	assert(DAC_CTL == DAC_DMR);
+	keyed(ch);
+	trace_clear();
+	burst(false);
+	assert(!lna_uhf);
+	// Set-up A sends on the TX word and leaves 0x50 muted; set-up B unmutes at every burst
+	TRACE_IS(rf_b ? "lna=0 tx=1 audio=1 tx=0 " : "lna=0 40=34D2 tx=1 tx=0 ");
+	burst(true);
+	assert(RECEIVING() && DAC_CTL == DAC_DMR);
+	dmr_board.tx_end();
+}
+
+// The same in a P25 or NXDN session: the calls plain upstream makes, in its order
+static void session_transmission(uint32_t ch, uint16_t bw)
+{
+	char want[128];
+	assert(DAC_CTL == DAC_MAIN);
+	tx_last = tx_listening = false;
+	trace_clear();
+	assert(tx(ch, RADIO_BW_12K5, 1, NULL));
+	snprintf(want, sizeof(want), "freq=%X 40=%X lna=1 bw=%X tx=0 ", (unsigned)ch, BAND_WORD, fd.variant->bw_dmr);
+	TRACE_IS(want);	// no 0x40 TX word, 0x50 not muted
+	for (unsigned i = 0; i < 2; i++) {
+		trace_clear();
+		burst_on(no_wait, no_wait);
+		TRACE_IS("lna=0 tx=1 audio=1 ");
+		trace_clear();
+		burst_off(no_wait);
+		TRACE_IS("tx=0 lna=1 ");	// the LNA after every burst
+		assert(fd6818_dmr_bw(&fd) == bw);
+	}
+	trace_clear();
+	dmr_board.tx_end();
+	if (bw == fd.variant->bw_dmr) {
+		TRACE_IS("audio=0 lna=1 ");
+	} else {
+		TRACE_IS("audio=0 lna=1 bw=3028 ");	// set-up B in P25: the C4FM filter back
+	}
+}
+
+// DMR's DAC_CONTROL, 0x40 TX word, muted 0x50 and LNA rule are DMR's alone: not FM's, P25's or NXDN's
+static void test_dmr_only(void)
+{
+	static const fd6818_variant_t setup_a = { .bw_dmr = 0x4048 };
+	static const fd6818_variant_t setup_b = { .bw_dmr = 0x3048, .bw_c4fm = 0x3028 };
+	static const air_profile_t p25 = { .shape = AIR_SHAPE_C4FM, .sym_rate = 4800 };
+	static const air_profile_t nxdn = { .shape = AIR_SHAPE_RRC, .sym_rate = 4800 };
+	static const air_profile_t *const profiles[] = { &p25, &nxdn };
+	const uint32_t ch = 438800000;
+
+	dmr_board.rx_profile(NULL);
+	set_mode(RADIO_MODE_FM);
+	DAC_CTL = DAC_MAIN;	// as hrc7000_power_on_init leaves it
+	for (unsigned b = 0; b < 2; b++) {
+		rf_b = b != 0;
+		fd.variant = rf_b ? &setup_b : &setup_a;
+		set_mode(RADIO_MODE_DMR);
+		assert(rx(ch, RADIO_BW_12K5, NULL));
+		dmr_transmission(ch);
+		for (unsigned i = 0; i < 2; i++) {
+			// DMR -> P25 or NXDN -> DMR
+			dmr_board.rx_profile(profiles[i]);
+			assert(DAC_CTL == DAC_MAIN);
+			assert(rx(ch, RADIO_BW_12K5, NULL));
+			session_transmission(ch, rf_b && profiles[i] == &p25 ? 0x3028 : fd.variant->bw_dmr);
+			assert(DAC_CTL == DAC_MAIN);
+			dmr_board.rx_profile(NULL);
+			dmr_transmission(ch);
+
+			// A session still open through FM, then closed
+			dmr_board.rx_profile(profiles[i]);
+			set_mode(RADIO_MODE_FM);
+			assert(DAC_CTL == DAC_MAIN);
+			set_mode(RADIO_MODE_DMR);
+			assert(DAC_CTL == DAC_MAIN);
+			dmr_board.rx_profile(NULL);
+			have_rx = false;
+			assert(rx(ch, RADIO_BW_12K5, NULL));
+			dmr_transmission(ch);
+		}
+		// DMR -> FM -> DMR
+		set_mode(RADIO_MODE_FM);
+		assert(DAC_CTL == DAC_MAIN);
+		assert(rx(ch, RADIO_BW_12K5, NULL));
+		trace_clear();
+		assert(tx(ch, RADIO_BW_12K5, 1, NULL));
+		assert(DAC_CTL == DAC_MAIN && strstr(trace, "40=34D2") == NULL);
+		tx_off();
+		set_mode(RADIO_MODE_DMR);
+		assert(rx(ch, RADIO_BW_12K5, NULL));
+		dmr_transmission(ch);
+		set_mode(RADIO_MODE_FM);
+	}
+	rf_b = false;
+}
+
 int main(void)
 {
 	test_mode_change();
@@ -452,6 +579,8 @@ int main(void)
 	test_receive_filter();
 	test_burst_lna();
 	test_burst_band_word();
-	puts("receiveControlTest: mode change, APRS receive mute, volume knob, receive filter, burst LNA and band word passed");
+	test_dmr_only();
+	puts("receiveControlTest: mode change, APRS receive mute, volume knob, receive filter, burst LNA, band word and "
+	     "DMR-only changes passed");
 	return 0;
 }
