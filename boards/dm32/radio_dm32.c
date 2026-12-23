@@ -9,6 +9,7 @@
 #include "config.h"
 #include <pins.h>
 #include "power_levels.h"
+#include "af_bias.h"
 #ifdef BOARD_VOLUME_HEADER
 #include BOARD_VOLUME_HEADER
 #endif
@@ -24,7 +25,6 @@
 #include "radio/pa_keyup.h"
 #include "radio/pa_sweep.h"
 
-#define DAC_C_INIT		0x06E2u
 
 #define UHF_FROM_HZ		DM32_UHF_FROM_HZ	// PA / LNA band split (8.5, power_levels.h)
 #define MIC_GAIN_DB		11u		// GCR_ADCL at init (9.1)
@@ -99,9 +99,9 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
 // TX data advance (hrc7000_t.tx_pre_on): the chip's 0.4 ms until the inbound burst's offset against the outbound is
 // measured here. The other FD6818 board needed 1.1 ms
 #define TX_PRE_ON		4u
-// Modem DAC_CONTROL (hrc7000_t.dac_control): both baseband DACs on at full power, as the radio's own firmware writes it
-// at start-up and never again (hardware-dm32.md 3.8). The driver's 0x8000001B powers DAC B down and sets b3 / b0
-#define DAC_CONTROL_DM32	0x80000000u
+// Modem DAC_CONTROL in DMR: both baseband DACs on at full power, as the radio's own firmware writes it (hardware-dm32.md
+// 3.8). FM, P25 and NXDN keep the driver's HRC7000_DAC_CONTROL_DEF, which powers DAC B down (dac_control)
+#define DAC_CONTROL_DMR	0x80000000u
 // FM TX limiter (FM_DEV_COEF b23:16, hrc7000_t.fm_tx_limit) at 12.5 / 25 kHz: for audio through the modem's codec ADC
 // (modem-hrc7000.md 8.4). In FM the microphone goes to the FD6818 (PIN_MIC_PATH), whose 0x7D sets its level; these
 // values don't seem to limit it (hardware-dm32.md 9)
@@ -138,6 +138,10 @@ static const pa_keyup_cfg_t keyup_cfg[2] = {
 #endif
 _Static_assert(DM32_DMR_AF_RX_GAIN >= 0 && DM32_DMR_AF_RX_GAIN <= 0xFF, "DM32_DMR_AF_RX_GAIN is RF_MODE bits 23:16 (0-255)");
 #define C7_AF_GAIN_A		((uint32_t)DM32_DMR_AF_RX_GAIN << 16)
+// 1: set-up B takes the classic section's receive copy inverse too, for comparing the two (hardware-dm32.md 8.10)
+#ifndef DM32_RF_B_COPY_EQ
+#define DM32_RF_B_COPY_EQ	0
+#endif
 #define C7_AF_GAIN_INIT		(HRC7000_RF_MODE_DEFAULT & C7_RF_MODE_AF_GAIN)	// the start-up gain, put back for FM
 
 static fd6818_t fd;
@@ -158,6 +162,10 @@ static volatile struct {
 } seq;
 
 static radio_mode_t mode = RADIO_MODE_FM;
+#if CONFIG_AIR
+static fd6818_air_t air_rx;	// the open session's receive words, kept while the radio is out of DMR mode
+#endif
+static bool dac_dmr;		// DAC_CONTROL holds DAC_CONTROL_DMR
 static uint32_t rx_hz;
 static radio_bw_t rx_bw = RADIO_BW_12K5;
 static subtone_t rx_tone;
@@ -362,6 +370,27 @@ static void fd_tune(uint32_t hz)
 
 #define R40_KEEP	(-1)	// fd_switch: 0x40 stays as it is
 
+// A P25 or NXDN session is open on the DMR set-up. It transmits through the same burst hooks as DMR, and gets none of
+// DMR's DAC_CONTROL, 0x40 TX word, muted 0x50 or LNA rule
+static bool air_session(void)
+{
+#if CONFIG_AIR
+	return air_rx != FD6818_AIR_OFF;
+#else
+	return false;
+#endif
+}
+
+// DAC_CONTROL after a change of mode or session: written only when DMR starts or ends
+static void dac_control(void)
+{
+	bool dmr = mode == RADIO_MODE_DMR && !air_session();
+	if (dmr != dac_dmr) {
+		dac_dmr = dmr;
+		hrc7000_wr(&modem, C7_DAC_CONTROL, dmr ? DAC_CONTROL_DMR : HRC7000_DAC_CONTROL_DEF);
+	}
+}
+
 // The FD6818 idle, then TX or RX, on hz (a split channel's one synthesizer moves for the burst and back). First, where
 // it acts, 0x40 on r40: a TX word or the band word (0), written only when 0x40 holds another one, or R40_KEEP
 static void fd_switch(uint32_t hz, bool to_tx, int32_t r40)
@@ -378,7 +407,7 @@ static void fd_switch(uint32_t hz, bool to_tx, int32_t r40)
 			fd6818_band_word(&fd);
 		}
 	}
-	fd6818_dmr_burst_at(&fd, to_tx, fd.variant->bw_dmr, hz);
+	fd6818_dmr_burst_at(&fd, to_tx, to_tx ? fd.variant->bw_dmr : fd6818_dmr_bw(&fd), hz);
 }
 
 // The FD6818 receives already, but 0x40 may hold the TX word (the transmission ended after its burst's TX off): the
@@ -392,16 +421,16 @@ static void rx_band(void)
 	}
 }
 
-// The LNA off and the FD6818 to TX. 0x40's TX word is on simplex one more frame ahead of the PA, the first burst only
-// (its time against SWITCH_AHEAD_US is not measured): it is written once, unless the transmission listens between its
-// bursts or moves the synthesizer, which put the band word back. Set-up B unmutes 0x50's TX audio at every burst;
-// set-up A keeps it muted through the transmission (tx)
+// The LNA off and the FD6818 to TX. In DMR, 0x40's TX word is on simplex one more frame ahead of the PA, the first
+// burst only (its time against SWITCH_AHEAD_US is not measured): it is written once, unless the transmission listens
+// between its bursts or moves the synthesizer, which put the band word back. Set-up B, and P25 and NXDN on either
+// set-up, unmute 0x50's TX audio at every burst; set-up A keeps it muted through a DMR transmission (tx)
 static void burst_switch(void)
 {
 	seq.burst = BURST_ON;	// before the LNA goes off: dmr_tx_done can't turn it on again
 	lna(tx_hz, false);
 	fd_switch(tx_hz, true, dmr_r40);
-	if (rf_b) {
+	if (rf_b || air_session()) {
 		fd6818_tx_audio(&fd, true);
 	}
 }
@@ -462,8 +491,8 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
 }
 
 // The burst's TX off, after the task's hold to its last symbol: the drive to 0 and the loop's own fall (power_levels.h),
-// then the PA off and the FD6818 back to RX. The LNA comes back on only when the transmission listens between its
-// bursts (an SFR's inbound slot, a repeater's outbound): otherwise the slot engine ignores what it hears, and the LNA
+// then the PA off and the FD6818 back to RX. In P25 and NXDN the LNA comes back on at once; in DMR only when the
+// transmission listens between its bursts (an SFR's inbound slot, a repeater's outbound): otherwise the slot engine ignores what it hears, and the LNA
 // stays off to the transmission's end, as the radio's own firmware keeps it (hardware-dm32.md 8.5). Switched at every
 // burst, its supply step came inside every burst's start. After the last burst it comes on here, before the engine has
 // ended the transmission: an answer can start at once, 25 ms before that end (modem-hrc7000.md 5.2a). dmr_tx_done has
@@ -478,7 +507,8 @@ static void burst_off(hrc_rfburst_wait_fn wait)
 	pa_off();
 	// Asked before the switch, as 0x40's band word goes in before it. No task runs from here to the end (this one has
 	// the top priority and doesn't sleep), so an engine that goes idle now has dmr_tx_done run after seq.burst is clear
-	bool rx_on = !dmr_keyed || seq.burst == BURST_ENDED || hrc_dmr_tx_last_out() || hrc_dmr_tx_listening();
+	bool rx_on = air_session() || !dmr_keyed || seq.burst == BURST_ENDED || hrc_dmr_tx_last_out() ||
+		     hrc_dmr_tx_listening();
 	fd_switch(rx_hz, false, rx_on ? 0 : R40_KEEP);
 	seq.burst = BURST_OFF;
 	if (rx_on) {
@@ -515,42 +545,75 @@ static void dmr_tx_end(void);
 // The receive copy through this radio's RF chip: flat to about 2.7 kHz, and to 3.2 kHz with this measured inverse
 static const int16_t copy_eq[8] = { -711, 2291, -7732, 26366, -3784, 54, 342, -442 };
 const hal_baseband_t dm32_copy = HRC_BASEBAND(3200u, copy_eq, 8, 3);
+#if !DM32_RF_B_COPY_EQ
+// Set-up B's copy isn't measured: flat, not the classic section's inverse (hardware-dm32.md 8.10)
+static const hal_baseband_t copy_flat = HRC_BASEBAND(3200u, NULL, 0, 0);
+#endif
 #endif
 
-#if CONFIG_P25 && defined(BOARD_FD6818_B_C4FM_BW)
-static bool c4fm_rx;
-
-static uint16_t digital_rx_bw(void)
-{
-	return c4fm_rx ? BOARD_FD6818_B_C4FM_BW : fd.variant->bw_dmr;
-}
-
-// P25 and NXDN share the board's digital mode with DMR. The session opens after the first tune and can
-// span more tunes (a trunked call, or the return to receive after transmitting).
+#if CONFIG_AIR
+// P25 and NXDN share the board's digital mode with DMR. The session opens after the first tune and can span more tunes
+// (a trunked call, or the return to receive after transmitting)
 static void rx_profile(const air_profile_t *p)
 {
-	bool wide = rf_b && p != NULL && p->shape == AIR_SHAPE_C4FM && p->sym_rate == 4800;
-	if (wide != c4fm_rx) {
-		c4fm_rx = wide;
-		if (mode == RADIO_MODE_DMR && have_rx && !transmitting) {
-			fd6818_set_bandwidth(&fd, digital_rx_bw());
+	air_rx = p == NULL ? FD6818_AIR_OFF : p->shape == AIR_SHAPE_C4FM ? FD6818_AIR_C4FM : FD6818_AIR_OTHER;
+	if (mode == RADIO_MODE_DMR) {
+		fd6818_set_air(&fd, air_rx);
+		if (have_rx && !transmitting && fd.bw_reg != fd6818_dmr_bw(&fd)) {
+			fd6818_set_bandwidth(&fd, fd6818_dmr_bw(&fd));
 		}
 	}
+	dac_control();
 }
-#else
-static uint16_t digital_rx_bw(void) { return fd.variant->bw_dmr; }
+#endif
+
+#if HRC7000_AIR_PCM
+// The transmit path for P25 and NXDN (modem-hrc7000.md 10.3): counts per kHz of deviation by band and profile, and one
+// inverse for both bands, Q14 at 24 kHz, symmetric, its gain held above 2.4 kHz. Measured on set-up B; set-up A comes
+// out within 1.5 % on UHF with the same numbers (hardware-dm32.md 8.11). The radio's own calibration bytes stay on
+static const int16_t tx_eq[] = {
+	-107, 277, 140, -167, -348, -281, -32, 227, 331, 224, -22, -257, -339, -220, 34, 281,
+	16575,
+	281, 34, -220, -339, -257, -22, 224, 331, 227, -32, -281, -348, -167, 140, 277, -107,
+};
+
+#define TX_PATH(counts) { .tx_rate_hz = 24000, .tx_hi_hz = 3000, .tx_counts_per_khz = (counts), \
+			  .tx_eq = tx_eq, .tx_eq_n = 33, .tx_eq_at = 16 }
+
+static const hal_baseband_t *tx_path(const air_profile_t *p)
+{
+	static const hal_baseband_t path[3][2] = {	// VHF, UHF
+		{ TX_PATH(1487), TX_PATH(1472) },	// P25
+		{ TX_PATH(1473), TX_PATH(1478) },	// NXDN at 4800 bit/s
+		{ TX_PATH(1491), TX_PATH(1472) },	// NXDN at 9600 bit/s
+	};
+	return &path[p->shape == AIR_SHAPE_C4FM ? 0 : p->sym_rate == 2400 ? 1 : 2][tx_uhf ? 1 : 0];
+}
 #endif
 
 // air_verified: P25 (conventional and trunked) and NXDN at both rates checked both ways (hardware-dm32.md 17.3)
-static const hrc_dmr_board_t dmr_board = { .burst = &rf_board, .tx_end = dmr_tx_end, .tx_done = dmr_tx_done,
-	.listen_split = true, .air_verified = true,
-#if CONFIG_P25 && defined(BOARD_FD6818_B_C4FM_BW)
-	.rx_profile = rx_profile,
+#if CONFIG_AIR
+#define DMR_BOARD_RX_PROFILE	.rx_profile = rx_profile,
+#else
+#define DMR_BOARD_RX_PROFILE
 #endif
+#if HRC7000_AIR_PCM
+#define DMR_BOARD_TX_PATH	.tx_path = tx_path,
+#else
+#define DMR_BOARD_TX_PATH
+#endif
+#define DMR_BOARD \
+	.burst = &rf_board, .tx_end = dmr_tx_end, .tx_done = dmr_tx_done, .listen_split = true, .air_verified = true, \
+	DMR_BOARD_RX_PROFILE DMR_BOARD_TX_PATH
+static const hrc_dmr_board_t dmr_board = {
+	DMR_BOARD
 #if CONFIG_AIR && !defined(BOARD_EXTERNAL_DESCRIPTOR)
 	.copy = &dm32_copy,
 #endif
 };
+#if CONFIG_AIR && !defined(BOARD_EXTERNAL_DESCRIPTOR) && !DM32_RF_B_COPY_EQ
+static const hrc_dmr_board_t dmr_board_b = { DMR_BOARD .copy = &copy_flat };
+#endif
 
 // Per-burst keying off (task level): waits for the RF task to finish the burst it is in and leave the RF receiving
 static void dmr_disarm(void)
@@ -609,8 +672,7 @@ static void init(void)
 {
 	hrc7000_attach(&modem, (volatile uint32_t *)HRC7000_REG_BASE, (volatile uint8_t *)HRC7000_BUF_BASE);
 	modem.tx_pre_on = TX_PRE_ON;
-	modem.dac_control = DAC_CONTROL_DM32;
-	hrc_modem_analog_init(DAC_C_INIT);
+	hrc_modem_analog_init(DM32_DAC_C_INIT);
 	pa_off();
 	lna(0, false);
 	hrc7000_power_on_init(&modem, bf_cal_tx_center(), MIC_GAIN_DB);
@@ -634,6 +696,11 @@ static void init(void)
 	}
 
 	hrc_board_t hb = { .dmr = &dmr_board, .speaker_pcm = speaker_pcm };
+#if CONFIG_AIR && !defined(BOARD_EXTERNAL_DESCRIPTOR) && !DM32_RF_B_COPY_EQ
+	if (rf_b) {
+		hb.dmr = &dmr_board_b;
+	}
+#endif
 #if CONFIG_APRS_AFSK
 	hb.aprs = &afsk_board;
 #endif
@@ -675,16 +742,22 @@ static void set_mode(radio_mode_t m)
 		if (!rf_b) {	// set-up B keeps the board's own DMR table and the default gain
 			hrc7000_wr(&modem, C7_RF_MODE, (hrc7000_rd(&modem, C7_RF_MODE) & ~C7_RF_MODE_AF_GAIN) | C7_AF_GAIN_A);
 		}
+#if CONFIG_AIR
+		fd6818_set_air(&fd, air_rx);	// back under an open session
+#endif
 		mode = RADIO_MODE_DMR;
+		dac_control();
 		hrc_dmr_enter();
 	} else {
 		dmr_disarm();
 		hrc_dmr_leave();
 		pa_off();
 		fd6818_set_mode(&fd, FD6818_MODE_FM);
+		DAC_DATA_C = dm32_dac_c(false, rf_b, false);
 		hrc7000_fm_idle(&modem);
 		hrc7000_wr(&modem, C7_RF_MODE, (hrc7000_rd(&modem, C7_RF_MODE) & ~C7_RF_MODE_AF_GAIN) | C7_AF_GAIN_INIT);	// FM as at start-up
 		mode = RADIO_MODE_FM;
+		dac_control();
 		if (BOARD_FM_AF_GATED) {
 			fm_af_ready = true;
 		}
@@ -709,10 +782,15 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 	pa_off();
 	lna(hz, true);
 	if (back) {
-		rx_band();	// receiving already
+		// Receiving already, on the transmission's filter: set-up B's burst switch doesn't write 0x43
+		if (fd.bw_reg != fd6818_dmr_bw(&fd)) {
+			fd6818_set_bandwidth(&fd, fd6818_dmr_bw(&fd));
+		}
+		rx_band();
 	} else if (mode == RADIO_MODE_DMR) {
+		DAC_DATA_C = dm32_dac_c(true, rf_b, hz >= UHF_FROM_HZ);
 		fd_tune(synth_hz(hz));
-		fd6818_set_bandwidth(&fd, digital_rx_bw());
+		fd6818_set_bandwidth(&fd, fd6818_dmr_bw(&fd));
 		fd6818_set_state(&fd, FD6818_STATE_RX);
 	} else {
 		fd_tune(synth_hz(hz));
@@ -842,10 +920,11 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 		lna(have_rx ? rx_hz : hz, true);
 		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
 		fd6818_set_state(&fd, FD6818_STATE_RX);
-		// 0x40's TX word, as the radio's own firmware writes it at digital PTT (hardware-dm32.md 8.3), but from the
-		// first burst (burst_switch): a hotspot keys to listen. Without calibration 0x40 keeps its band word
-		dmr_r40 = bf_cal_valid() ? fd6818_dmr_tx_cal(&fd, bf_cal_tx_byte(hz, BF_ROW_REG40)) : 0u;
-		if (!rf_b) {
+		// DMR only: 0x40's TX word, as the radio's own firmware writes it at digital PTT (hardware-dm32.md 8.3), but
+		// from the first burst (burst_switch): a hotspot keys to listen. Without calibration 0x40 keeps its band word
+		dmr_r40 = !air_session() && bf_cal_valid() ?
+				  fd6818_dmr_tx_cal(&fd, bf_cal_tx_byte(hz, BF_ROW_REG40)) : 0u;
+		if (!rf_b && !air_session()) {
 			// Set-up A: 0x50's TX audio muted for the whole transmission, as that firmware's digital PTT writes it
 			fd6818_tx_audio(&fd, false);
 		}

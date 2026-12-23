@@ -1236,17 +1236,14 @@ static void test_fm_tx_limit(void)
 	dev.fm_tx_limit[0] = dev.fm_tx_limit[1] = 0;
 }
 
-// DAC_CONTROL: the driver's value (DAC B powered down) unless the board set its own, which power-on writes as given
+// DAC_CONTROL: power-on writes the driver's value (DAC B powered down). A board that changes it writes the register
+// itself, and HRC7000_DAC_CONTROL_DEF is what it puts back
 static void test_dac_control(void)
 {
 	setup();
-	dev.dac_control = 0;
 	hrc7000_power_on_init(&dev, 128, 20);
 	CHECK(REG(C7_DAC_CONTROL) == 0x8000001Bu);
-	dev.dac_control = 0x80000000u;		// both DACs on at full power
-	hrc7000_power_on_init(&dev, 128, 20);
-	CHECK(REG(C7_DAC_CONTROL) == 0x80000000u);
-	dev.dac_control = 0;
+	CHECK(HRC7000_DAC_CONTROL_DEF == 0x8000001Bu);
 }
 
 // RF_CONTROL: the RF TX interrupt 3.1 ms ahead unless the board set its lead, the other fields unchanged. The setter
