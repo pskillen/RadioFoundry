@@ -445,6 +445,9 @@ static const uint8_t sync_tail_masks[256] = {
 	TAIL_ROW(0xC0), TAIL_ROW(0xD0), TAIL_ROW(0xE0), TAIL_ROW(0xF0),
 };
 
+// The two preambles are the same alternation, and the words behind them differ in two signs
+#define START_FLAGS	(AIR_SYNC_START_ONLY | AIR_SYNC_FIT_ALL)
+
 const air_mode_t m17_air_mode = {
 	.name = "M17",
 	.profile = {
@@ -464,11 +467,11 @@ const air_mode_t m17_air_mode = {
 		.sync = {
 			{ .id = M17_SYNC_ID_STREAM, .nsyms = 8, .max_errs = SHORT_ERRS, .frame_at = 0,
 			  .syms = { STREAM_WORD } },
-			{ .id = M17_SYNC_ID_LSF, .nsyms = 24, .max_errs = START_ERRS, .flags = AIR_SYNC_START_ONLY,
+			{ .id = M17_SYNC_ID_LSF, .nsyms = 24, .max_errs = START_ERRS, .flags = START_FLAGS,
 			  .frame_at = 16, .syms = { 0x77, 0x77, 0x77, 0x77, LSF_WORD } },
 			{ .id = M17_SYNC_ID_PACKET, .nsyms = 8, .max_errs = SHORT_ERRS, .frame_at = 0,
 			  .syms = { PACKET_WORD } },
-			{ .id = M17_SYNC_ID_BERT_PRE, .nsyms = 24, .max_errs = START_ERRS, .flags = AIR_SYNC_START_ONLY,
+			{ .id = M17_SYNC_ID_BERT_PRE, .nsyms = 24, .max_errs = START_ERRS, .flags = START_FLAGS,
 			  .frame_at = 16, .syms = { 0xDD, 0xDD, 0xDD, 0xDD, BERT_WORD } },
 			{ .id = M17_SYNC_ID_BERT, .nsyms = 8, .max_errs = SHORT_ERRS, .frame_at = 0,
 			  .syms = { BERT_WORD } },

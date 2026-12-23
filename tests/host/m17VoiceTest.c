@@ -959,8 +959,11 @@ static void test_tx_gain(void *scratch, void *state, void *queues)
 }
 
 static bool gate_on;
-static bool test_gate(void)
+static unsigned gate_starts;
+
+static bool test_gate(bool tx_start)
 {
+	gate_starts += tx_start;
 	return gate_on;
 }
 
@@ -973,6 +976,7 @@ static void test_tx_mic_gate(void *scratch, void *state, void *queues)
 
 	begin_at(scratch, state, queues);
 	m17VoiceSetMicGate(test_gate);
+	gate_starts = 0;
 	radio_set_mic_gain(8);
 	CHECK(m17VoiceTxStart(&encoder), "TX could not start for the mic gate");
 	gate_on = true;
@@ -991,6 +995,7 @@ static void test_tx_mic_gate(void *scratch, void *state, void *queues)
 	session_counts(&c);
 	CHECK(c.tx_mic_muted == 3 && c.tx_mic_held == MICLIMIT_KEYUP_BLOCKS && miclimit_q8_db(c.tx_mic_low_q8) == 6 + M17_VOICE_CODEC_DB,
 	      "muted %u held %u low %u", c.tx_mic_muted, c.tx_mic_held, c.tx_mic_low_q8);
+	CHECK(gate_starts == 1, "tx_start %u times in one transmission", gate_starts);	// it lifts the last one's mute
 	m17VoiceSetMicGate(NULL);
 	m17VoiceEnd();
 	radio_set_mic_gain(MIC_GAIN_UNITY);

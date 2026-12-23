@@ -26,9 +26,17 @@ TESTS   += uvfTimingTest
 uvfTimingTest: $(HERE)uvfTimingTest.c $(HERE)../timing_uvf.h $(HERE)../backlight_uvf.h $(ROOT)/platform/stm32f4/clock_math.h
 	$(CC) $(CFLAGS) -I$(dir $<).. -I$(ROOT)/platform/stm32f4 -Wshadow -o $@ $(filter %.c,$^)
 
-run-boards:: calibrationTest calibrationTestMduv380 uvfPowerTest backlightTest uvfTimingTest
+# The backlight itself on registers in memory: a transmission that starts during a brightness change. The registers hold
+# 32-bit addresses
+TESTS   += displayTest
+displayTest: $(HERE)displayTest.c $(HERE)../display_uvf.c $(HERE)../backlight_uvf.h $(HERE)stubs/platform.h
+	$(CC) $(CFLAGS) -Wno-pointer-to-int-cast -I$(dir $<)stubs -I$(ROOT)/tests/host/stubs/radio_task -I$(ROOT)/hal \
+		-I$(ROOT)/platform/stm32f4 -DUVF_LCD_HIDDEN_ROWS=8 -o $@ $<
+
+run-boards:: calibrationTest calibrationTestMduv380 uvfPowerTest backlightTest displayTest uvfTimingTest
 	./calibrationTest
 	./calibrationTestMduv380
 	./uvfPowerTest
 	./backlightTest
 	./uvfTimingTest
+	./displayTest

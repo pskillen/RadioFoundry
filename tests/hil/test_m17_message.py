@@ -5,7 +5,7 @@
 test_m17_message (opt-in: --allow-rf --allow-service-stop --m17-mhz MHz; the radio and the bench both transmit):
 on the VFO at --m17-mhz in M17 at the lowest power, the bench plays an M17 packet from tools/bench/m17tool.py gen
 --packet (4800 baud, RRC roll-off 0.5, 2400 Hz outer deviation); the radio must show a fresh m17.packet RX snapshot
-(source, length, cut, rx_hex). The radio then queues a reply with the debug link (RADIO op 44 cmd 4); the bench's 4FSK
+(source, length, cut, rx_hex). The radio then queues a reply with the debug link (RADIO op 46 cmd 4); the bench's 4FSK
 receiver (sync 7777777755f7, 24 symbols) must capture preamble through EOT, and m17tool.py decode-message must report
 ok=1 with CRC, addresses (src_raw, dst_raw, packet_hex) and text matching the distinct payloads each way. Skipped without
 CONFIG_M17_PACKET, when the air interface lacks RX or TX (m17.fit), or when the bench board lacks fsk4 tx or rx.

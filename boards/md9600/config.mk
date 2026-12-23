@@ -42,6 +42,12 @@ BOARD_DIRS += $(if $(filter y,$(CONFIG_MD9600_V1V3) $(CONFIG_MD9600_V4)),drivers
 CONFIG_UI_COLOR ?= n
 CONFIG_AM_RX ?= n
 CONFIG_BCAST_FM ?= n
+# The split duplex repeater (about 19 KB), SNMP (about 8 KB) and rig control over the network (rigctld, about 4 KB) are off
+# by default, as on the other STM32F4 radios with this chip: the app region is full with split duplex, and a second
+# language doesn't fit with the other two. Web control, the single frequency repeater and satellite tracking stay on
+CONFIG_HOTSPOT_SPLIT ?= n
+CONFIG_SNMP ?= n
+CONFIG_NET_RIGCTL ?= n
 # What the hardware can't do, and what the hardware can do but this board's code doesn't yet, one switch per line with
 # the reason (docs/build-config.md, "Unsupported, not written, unconfirmed"; tools/boards.py checks there is one). ci's
 # maximal configuration leaves both lists off
@@ -61,9 +67,9 @@ BOARD_REQUIRED := FM
 # Supported, but the maximal configuration leaves PPP off: it stands in for the USB network adapter on UART-only radios
 # (docs/spec/ppp.md), and this one has the adapter. The all-feature image exceeds app FLASH with satellite tracking
 # enabled, so only the maximal build turns it off; the default build keeps it on.
-MAXIMAL_SKIP := NET_PPP LANG_ES LANG_IT LANG_FR LANG_ZH
-# M17's family (about 33 KB of flash) leaves the maximal set too: it overflows the app region by 12 KB beside YSF and
-# P25 Phase 2 (the static Codec 2 workspace is in the family)
+MAXIMAL_SKIP := NET_PPP LANG_ES LANG_IT LANG_FR LANG_PT LANG_DEFAULT_PT LANG_ZH
+# M17's family (about 33 KB of flash) leaves the maximal set too: it overflows the app region beside YSF and P25
+# Phase 2 (the static Codec 2 workspace is in the family)
 MAXIMAL_SKIP += M17 M17_PACKET M17_VOICE M17_CONTACTS M17_STATIC_CODEC
 MAXIMAL_VARS := CONFIG_SATELLITE_TLE=n
 # English only (the owner's choice, 2026-11-03)
@@ -72,3 +78,5 @@ CONFIG_LANG_ES ?= n
 CONFIG_RX_EXT ?= n
 BOARD_NOT_WRITTEN += RX_EXT	# no receive range in its chip documents (a PLL and an IF chain, no single receiver chip)
 BOARD_NOT_WRITTEN += THERMAL	# the ADC code doesn't sample the MCU's temperature sensor (no TEMP_KIND_MCU in board_t.temp)
+BOARD_NOT_WRITTEN += BT_HOSTLINK	# no Bluetooth serial link is given as the host link's second port
+BOARD_NOT_WRITTEN += BT_AUDIO	# no hands-free audio path is switched to a Bluetooth module

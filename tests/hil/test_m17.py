@@ -89,7 +89,7 @@ def test_m17_bert_tx_off_air():
 @pytest.mark.feature("m17")
 @pytest.mark.radio_tx
 def test_m17_lsf_off_air():
-    """Opt-in `--allow-rf`. Would set the callsign over op 44, key, and expect the bench to decode the LSF."""
+    """Opt-in `--allow-rf`. Would set the callsign over op 46, key, and expect the bench to decode the LSF."""
     skip("opt_in", "the bench fixture has no M17 receiver")
 
 

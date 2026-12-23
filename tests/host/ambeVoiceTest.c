@@ -622,6 +622,58 @@ static bool isMic(const int16_t *p)
 	return true;
 }
 
+// The mic gate's answer (a beep on the speaker, which the mic hears): testHostAudio, testMicGate
+static bool gate;
+static int gateStarts;
+static bool gateOn(bool tx_start)
+{
+	gateStarts += tx_start;
+	return gate;
+}
+
+// Transmit audio from a host (ambeVoiceHostAudio): encoded as delivered, without the mic gain, with no encoder
+// options and past the mic gate (a beep isn't in the host's audio); the microphone's gain and options are back for the
+// next transmission
+static void testHostAudio(void)
+{
+	ambeVoiceInit(&audio, &cap_vocoder);
+	ambeVoiceSetEncodeOptions(VOCODER_OPT_DEFAULT);
+	ambeVoiceSetMicGainQ8(4u * MICLIMIT_UNITY);	// +12 dB
+	const dmr_voice_source_t *src = ambeVoiceSource();
+	uint8_t frame[9];
+	for (int i = 0; i < 160; i++)
+		mic[i] = (int16_t)((i & 1) ? 1000 : -1000);
+	ambeVoiceHostAudio(true);
+	ambeVoiceSetMicGate(gateOn);
+	gate = true;
+	ncap = 0;
+	src->begin(src->ctx);
+	block();
+	block();
+	gate = false;
+	ambeVoiceSetMicGate(NULL);
+	CHECK(ncap == 2, "two blocks encoded (%d)", ncap);
+	CHECK(cap_pcm[0][10] == -1000 && cap_pcm[0][11] == 1000 && cap_pcm[1][11] == 1000, "host audio as delivered (%d)",
+	      cap_pcm[0][11]);
+	CHECK(cap_opts[0] == 0 && cap_opts[1] == 0, "no encoder options (%#x)", (unsigned)cap_opts[0]);
+	src->end(src->ctx);
+	while (src->next(frame, src->ctx))
+		;
+	ambeVoiceHostAudio(false);
+	src->begin(src->ctx);
+	for (unsigned i = 0; i < MICLIMIT_KEYUP_BLOCKS; i++)
+		block();	// the mic's key-up blocks go out as silence
+	ncap = 0;
+	block();
+	CHECK(ncap == 1 && cap_pcm[0][11] > 1000, "the mic's gain again (%d)", cap_pcm[0][11]);
+	CHECK(cap_opts[0] == VOCODER_OPT_DEFAULT, "the mic's options again (%#x)", (unsigned)cap_opts[0]);
+	src->end(src->ctx);
+	while (src->next(frame, src->ctx))
+		;
+	ambeVoiceSetMicGainQ8(MICLIMIT_UNITY);
+	ambeVoiceInit(&audio, &vocoder);
+}
+
 // A tone sequence in place of the mic (ambeVoiceTxTone): from the first block, as a tone frame with the noise reduction
 // off, then the mic again; paced by the queue; final mutes the rest; busy until the call stack has the frames; a
 // cancelled or unused request does not leak into the next transmission
@@ -940,8 +992,6 @@ static void testMicOffset(void)
 
 // The mic gate (a beep on the speaker, which the mic hears): the gated block goes to the encoder as silence and is
 // counted; the mic's own figures still see the board's samples
-static bool gate;
-static bool gateOn(void) { return gate; }
 
 static void testMicGate(void)
 {
@@ -950,6 +1000,7 @@ static void testMicGate(void)
 	ambe_voice_stats_t st;
 
 	ambeVoiceSetMicGate(gateOn);
+	gateStarts = 0;
 	src->begin(src->ctx);
 	// The key-up's blocks go out silent whatever the gate (testKeyupStep): past them first, on the same mic
 	gate = false;
@@ -972,11 +1023,13 @@ static void testMicGate(void)
 	      (unsigned)st.tx_mic_peak);
 	src->end(src->ctx);
 	block();
-	// A new transmission counts from 0
+	CHECK(gateStarts == 1, "tx_start %d times in one transmission", gateStarts);
+	// A new transmission counts from 0, and the gate is told it started
 	src->begin(src->ctx);
 	block();
 	ambeVoiceGetStats(&st);
 	CHECK(st.tx_mic_muted == 0, "muted %u in a new transmission", (unsigned)st.tx_mic_muted);
+	CHECK(gateStarts == 2, "tx_start %d times in two transmissions", gateStarts);
 	src->end(src->ctx);
 	block();
 	ambeVoiceSetMicGate(NULL);
@@ -993,6 +1046,7 @@ int main(void)
 	testFlagsMap();
 	testEncodeOptions();
 	testTxTone();
+	testHostAudio();
 	testRepeats();
 	testMicGain();
 	testLevel();

@@ -162,9 +162,9 @@ void m17VoiceSetMixer(m17_voice_mixer_t mixer);
 // limiter before beeps are mixed in, as ambeVoiceSetSpkGainQ8. MICLIMIT_UNITY (the default): as decoded. Any task; from
 // the next block
 void m17VoiceSetSpkGainQ8(uint16_t q8);
-// While transmitting, asked before each live mic block is encoded: true sends the block as silence (a beep on the
-// speaker is in the mic too), as ambeVoiceSetMicGate. NULL = none
-typedef bool (*m17_voice_mic_gate_t)(void);
+// While transmitting, asked for each mic block before it is encoded: true sends a live block as silence (a beep on the
+// speaker is in the mic too), as ambeVoiceSetMicGate. tx_start: the transmission's first block. NULL = none
+typedef bool (*m17_voice_mic_gate_t)(bool tx_start);
 void m17VoiceSetMicGate(m17_voice_mic_gate_t gate);
 const m17_engine_hooks_t *m17VoiceHooks(void);
 void m17VoiceGetCounts(m17_voice_counts_t *out);

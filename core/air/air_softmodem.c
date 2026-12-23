@@ -338,7 +338,9 @@ void air_softmodem_rx_reset(air_softmodem_t *m)
 	m->pos = 0;
 	m->line_at = m->line_n = 0;
 	memset(m->steps, 0, sizeof m->steps);
+#if AIR_SOFTMODEM_SHORT_SYNC
 	memset(m->short_signs, 0, sizeof m->short_signs);
+#endif
 	m->phase = 0;
 	m->track_shift = m->fast_shift;
 	m->track_n = 1u << m->fast_shift;
@@ -443,11 +445,14 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 		}
 		if (large_steps < 4 && s2 == 9 * s->nsyms) {
 			// With exact signs, opposite-sign neighbors already give the correct step direction.
+#if AIR_SOFTMODEM_SHORT_SYNC
 			if (s->nsyms == 8) {
 				m->short_gate |= (uint8_t)(1u << i);
 				m->short_hash |= 1u << (positive & 31u);
 				m->gate_up[i] = (uint16_t)(((positive ^ 0xFFu) << 8) | positive);
-			} else {
+			} else
+#endif
+			{
 				m->sign_gate |= (uint8_t)(1u << i);
 				m->gate_up[i] = (uint16_t)positive;
 				m->gate_mask[i] = (uint16_t)(positive >> 16);
@@ -1121,6 +1126,7 @@ RFOUNDRY_HOT_CODE static int32_t equalize(air_softmodem_t *m, int32_t v)
 }
 #endif
 
+#if AIR_SOFTMODEM_SHORT_SYNC
 static unsigned short_sign(int x)
 {
 	return x > 0 ? 1u : x < 0 ? 0x100u : 0;
@@ -1140,6 +1146,7 @@ static void rebuild_short_signs(air_softmodem_t *m)
 		m->short_signs[ph] = (uint16_t)signs;
 	}
 }
+#endif
 
 SM_HOT static void flush(air_softmodem_t *m)
 {
@@ -1316,8 +1323,10 @@ SM_HOT static void commit(air_softmodem_t *m, uint8_t back, uint16_t q_next)
 	m->scale = (uint16_t)(((AIR_SOFT_OUTER / 3) * 65536) / lvl);
 	m->off = (int16_t)off;
 	m->base = 0;		// the sync's offset is the baseline now
+#if AIR_SOFTMODEM_SHORT_SYNC
 	if (m->short_gate)
 		rebuild_short_signs(m);
+#endif
 	// Where between the samples the error was least: a parabola through the candidate and its two neighbors
 	if (m->cand_prev_q != Q_NONE && q_next != Q_NONE) {
 		int32_t a = m->cand_prev_q, b = m->cand_q, c = q_next, curv = a - 2 * b + c;
@@ -1488,16 +1497,18 @@ SM_HOT static unsigned gate(const air_softmodem_t *m, unsigned steps, unsigned s
 	unsigned gathered = 0, mask_out = 0;
 	int at = (int)m->line_at - 1;
 
+#if AIR_SOFTMODEM_SHORT_SYNC
 	unsigned short_gate = m->short_gate;
-
 	unsigned short_hits = (m->short_hash >> (signs & 31u)) & 1u ? short_gate : 0;
-
 	for (unsigned pending = short_hits; pending; pending &= pending - 1) {
 		unsigned i = (unsigned)__builtin_ctz(pending);
-
 		if (signs == m->gate_up[i])
 			mask_out |= 1u << i;
 	}
+#else
+	const unsigned short_gate = 0;
+#endif
+
 	for (unsigned pending = m->valid & ~short_gate; pending; pending &= pending - 1) {
 		unsigned i = (unsigned)__builtin_ctz(pending);
 		uint32_t expected = m->gate_up[i];
@@ -1572,10 +1583,12 @@ SM_HOT static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 	unsigned at = m->line_at, ph = m->phase, signs = 0;
 	unsigned steps = ((unsigned)m->steps[ph] << 1 | (unsigned)(y > m->line[at >= SPS ? at - SPS : at + LINE - SPS])) & 0xFFFFu;
 
+#if AIR_SOFTMODEM_SHORT_SYNC
 	if (m->short_gate) {
 		signs = ((unsigned)m->short_signs[ph] << 1 & 0xFEFEu) | short_sign(y * 256 - m->off);
 		m->short_signs[ph] = (uint16_t)signs;
 	}
+#endif
 	m->line[at] = (int8_t)y;
 	m->line_at = (uint8_t)(at + 1 == LINE ? 0 : at + 1);
 	m->steps[ph] = (uint16_t)steps;

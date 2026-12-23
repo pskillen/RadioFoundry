@@ -54,7 +54,7 @@
 #endif
 #endif
 
-#define M17_DL_MSG_TEXT_MAX	56u	// RADIO op 44 cmd 4: DL_REQ_MAX minus cmd, subcommand and 6-byte destination
+#define M17_DL_MSG_TEXT_MAX	56u	// RADIO op 46 cmd 4: DL_REQ_MAX minus cmd, subcommand and 6-byte destination
 
 static const char *word(uint8_t v, const char *const *names, uint8_t n)
 {
@@ -156,10 +156,6 @@ void debuglink_view_radio(const radio_view_t *v, dl_text_t *t)
 	static const char *const kinds[] = { "off", "zone", "vfo", "dual" };
 	static const char *const phases[] = { "listen", "probe", "hold", "resume", "paused" };
 	static const char *const batt[] = { "ok", "low", "critical" };
-	static const char *const resumes[] = { "time", "carrier", "stop" };
-	static const char *const bcls[] = { "off", "carrier", "wrong_tone" };
-	static const char *const voxes[] = { "off", "channel", "all" };
-	radio_settings_t s;
 
 	dl_text(t, "scan.built=%u\n", CONFIG_SCAN);
 	if (board.radio != NULL && board.radio->tx_drive_now != NULL) {
@@ -223,6 +219,8 @@ void debuglink_view_radio(const radio_view_t *v, dl_text_t *t)
 	else
 		dl_text(t, "battery=%s\nbattery_pct=%u\nbattery_mv=%u\npower_off=%u\n",
 			board_has_battery() ? word(v->battery, batt, 3) : "none", v->battery_pct, v->battery_mv, v->power_off);
+	if (board_has_battery() && board.power->charging != NULL)
+		dl_text(t, "charging=%u\n", board.power->charging());
 	static const char *const vsrc[] = { "none", "knob", "soft", "override", "hold" };
 	dl_text(t, "volume.soft=%u\nvolume.sent=%d\nvolume.src=%s\nvolume.max=%u\nvolume.step=%u\nvolume.override=%d\n",
 		radio_volume_soft(), v->volume, word(v->volume_src, vsrc, 5), RADIO_VOLUME_MAX, v->volume_step, v->volume_override);
@@ -253,6 +251,16 @@ void debuglink_view_radio(const radio_view_t *v, dl_text_t *t)
 #else
 	dl_text(t, "vibe.built=0\n");
 #endif
+}
+
+// The radio settings: in features until view version 9, where they made it outgrow a reply
+void debuglink_view_radio_set(dl_text_t *t)
+{
+	static const char *const resumes[] = { "time", "carrier", "stop" };
+	static const char *const bcls[] = { "off", "carrier", "wrong_tone" };
+	static const char *const voxes[] = { "off", "channel", "all" };
+	radio_settings_t s;
+
 	radio_get_settings(&s);
 	dl_text(t, "set.tot_s=%u\nset.tot_warn_s=%u\nset.bcl=%s\nset.roger_beep=%u\nset.tx_inhibit=%u\n", s.tot_s,
 		s.tot_warn_s, word(s.bcl, bcls, 3), s.roger_beep, s.tx_inhibit);

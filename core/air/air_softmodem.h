@@ -40,6 +40,11 @@
 #ifndef AIR_SOFTMODEM_NXDN_RX
 #define AIR_SOFTMODEM_NXDN_RX	0
 #endif
+// An 8-symbol pattern's own gate: its signs kept as the samples come, one compare to rule it out. M17's are the only ones
+// that short. Without it (about 0.4 KB) such a pattern takes the general sign gate, which finds the same syncs more slowly
+#ifndef AIR_SOFTMODEM_SHORT_SYNC
+#define AIR_SOFTMODEM_SHORT_SYNC	CONFIG_M17
+#endif
 #define AIR_SOFTMODEM_NXDN_TAPS	31			// its taps: three symbols each side at five samples a symbol
 
 typedef void (*air_softmodem_out_t)(const air_chunk_t *c, void *ctx);
@@ -165,12 +170,16 @@ typedef struct {
 	// the one a symbol before it. A pattern is fitted only where the large steps of its last 17 symbols are all
 	// there but one
 	uint16_t steps[AIR_SOFTMODEM_SPS];
+#if AIR_SOFTMODEM_SHORT_SYNC
 	uint32_t short_hash;			// which low five sign bits can begin an 8-symbol fit
 	uint16_t short_signs[AIR_SOFTMODEM_SPS];	// 8 negative and 8 positive bits, newest in each low bit
+#endif
 	uint16_t gate_up[AIR_SYNCS_MAX];	// steps up with equal pairs in unused bits, or packed signs
 	uint16_t gate_mask[AIR_SYNCS_MAX];	// per pattern: large steps, or remaining sign bits
 	uint8_t valid;				// bit i: pattern i can be fitted (its length, more than one level)
+#if AIR_SOFTMODEM_SHORT_SYNC
 	uint8_t short_gate;			// bit i: an 8-symbol sign-gated pattern
+#endif
 	uint8_t sign_gate;			// bit i: pattern i is all outer and has too few large steps
 	uint8_t leak;				// a slope tap's: the sum loses 1 / 2^leak a sample (0: a flat tap)
 	uint8_t hp_leak;			// a high-pass undone (rx_hp): its sum's leak (0: none) ...

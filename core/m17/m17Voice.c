@@ -521,6 +521,7 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic, 
 		uint8_t discarded[C2FX_BITS_BYTES];
 		int32_t mean = 0;
 		uint16_t peak = 0;
+		bool tx_start = !cb_tx_ready;
 
 		if (LOAD(tx_release)) {
 			release_block(q, enc, h, full, spk);
@@ -554,7 +555,9 @@ static void tx_block(m17_voice_queue_t *q, c2fx_enc_t *enc, const int16_t *mic, 
 			mic_reset_stats();
 		}
 		m17_voice_mic_gate_t gate = LOAD(mic_gate);
-		if (cb_mic_live && gate != NULL && gate()) {
+		// Asked in the key-up's blocks too: the gate counts the transmission's blocks from its first
+		bool gated = gate != NULL && gate(tx_start);
+		if (cb_mic_live && gated) {
 			// A beep on the speaker is in the mic too: silence, and the high-pass and limiter keep their state for
 			// the next live block. The mic's figures still count it (they are the board's samples)
 			if (peak > cb_mic_peak)
