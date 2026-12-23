@@ -557,7 +557,10 @@ burst's last symbol from the modem's `rf_tx_lead`. So a board whose switch must 
 about 0.5 ms longer than that point and waits: the task can wake up to 0.42 ms after the interrupt.
 A TX-off sequence that puts the receiver back on can ask whether the transmission listens between its bursts
 (`hrc_dmr_tx_listening`, the slot engine's `tx_listen`); when it doesn't, the engine ignores what the radio hears
-while it sends, and the board may keep its receive path off to the transmission's end.
+while it sends, and the board may keep its receive path off to the transmission's end. The end is the engine's, not the
+keying's: a simplex hotspot or a repeater role stays keyed between transmissions. The last burst's TX off can run before
+or after the engine goes idle (`hrc_dmr_tx_active`), so the glue also calls the board's optional `tx_done`
+(`hrc_dmr_board_t`) for the engine's TX_DONE event, before the stack gets it.
 
 A split duplex hotspot's base-station outbound (`hrc7000_bs.c`) is continuous: the task runs the TX-on sequence at its
 first RF TX interrupt and the TX-off sequence at once when it stops, with no hold and no RF RX interrupt ending it.

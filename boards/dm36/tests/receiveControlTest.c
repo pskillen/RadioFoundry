@@ -18,6 +18,7 @@ static uint32_t dac;
 static uint16_t af, adc, bandwidth;
 static uint32_t regs[C7_RF_MODE / 4u + 1u];
 static bool end_beep, amplifier;
+static bool lna_uhf, tx_active, tx_listening;
 
 void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t next)
 {
@@ -45,7 +46,18 @@ void hrc7000_fm_idle(hrc7000_t *d) {}
 void hrc7000_dmr_enter(hrc7000_t *d, uint32_t bias, uint8_t gain) {}
 void hrc7000_audio_bits(hrc7000_t *d, uint32_t set, uint32_t clear) {}
 void hrc_audio_pcm_ring(hrc7000_t *d, bool on) {}
-void hrc_pin_write(uint8_t pin, bool level) { if (pin == PIN_AMP_EN) amplifier = level; }
+void hrc_pin_write(uint8_t pin, bool level)
+{
+	if (pin == PIN_AMP_EN) {
+		amplifier = level;
+	} else if (pin == PIN_UHF_LNA) {
+		lna_uhf = level;
+	}
+}
+void fd6818_dmr_burst_at(fd6818_t *dev, bool tx, uint16_t bw, uint32_t hz) {}
+void fd6818_tx_audio(fd6818_t *dev, bool on) {}
+bool hrc_dmr_tx_active(void) { return tx_active; }
+bool hrc_dmr_tx_listening(void) { return tx_listening; }
 void hrc_dac_b_power(bool on) {}
 void hrc_dmr_enter(void) {}
 void hrc_dmr_leave(void) {}
@@ -169,12 +181,96 @@ static void test_volume_knob(void)
 	}
 }
 
+static void no_wait(uint32_t us) { (void)us; }
+
+static bool begin_in_done;	// the stack starts its next transmission from the modem's TX done
+
+static void tx_done(void)
+{
+	if (dmr_board.tx_done != NULL) {
+		dmr_board.tx_done();
+	}
+	tx_active = begin_in_done;
+}
+
+// The engine goes idle in the burst's TX off, while the RF task sleeps in it
+static void done_in_wait(uint32_t us)
+{
+	(void)us;
+	tx_active = false;
+	tx_done();
+}
+
+// The LNA between a keyed transmission's bursts and at its end (hardware-dm32.md 8.5). A simplex hotspot stays keyed
+// between its transmissions, so no rx_tune comes at their end
+static void test_burst_lna(void)
+{
+	static const fd6818_variant_t setup = { .bw_dmr = 0x4048 };
+	fd.variant = &setup;
+	rx_hz = tx_hz = 438800000;
+	dmr_r40 = 0;
+	dmr_keyed = true;
+	tx_active = true;
+	lna(rx_hz, true);
+
+	burst_on(no_wait, no_wait);
+	assert(!lna_uhf);
+	burst_off(no_wait);
+	assert(!lna_uhf);	// between the bursts of a transmission that doesn't listen
+	tx_listening = true;
+	burst_on(no_wait, no_wait);
+	assert(!lna_uhf);
+	burst_off(no_wait);
+	assert(lna_uhf);	// ... and of one that does
+	tx_listening = false;
+
+	// The engine idle before the last burst's TX off
+	burst_on(no_wait, no_wait);
+	tx_active = false;
+	burst_off(no_wait);
+	assert(lna_uhf);
+	tx_done();
+	assert(lna_uhf);
+
+	// ... and after it
+	tx_active = true;
+	burst_on(no_wait, no_wait);
+	burst_off(no_wait);
+	assert(!lna_uhf);
+	tx_active = false;
+	tx_done();
+	assert(lna_uhf);
+
+	// TX done while the burst is still on: the LNA waits for its TX off, and comes on there even when the next
+	// transmission has begun by then (it may need the repeater's slots before its first burst)
+	for (unsigned again = 0; again < 2; again++) {
+		tx_active = true;
+		burst_on(no_wait, no_wait);
+		begin_in_done = again;
+		done_in_wait(0);
+		assert(!lna_uhf);
+		burst_off(no_wait);
+		assert(lna_uhf);
+	}
+	begin_in_done = false;
+	burst_on(no_wait, no_wait);
+	burst_off(no_wait);
+	assert(!lna_uhf);	// the next transmission's own bursts: off again
+
+	// Not keyed: the LNA is the receiver's and the FM transmitter's
+	dmr_keyed = false;
+	tx_active = false;
+	tx_done();
+	assert(!lna_uhf);
+}
+
 int main(void)
 {
 	test_mode_change();
 	test_aprs_receive_mute();
 	test_volume_knob();
 	test_receive_filter();
-	puts("receiveControlTest: mode change, APRS receive mute, volume knob and receive filter passed");
+	test_burst_lna();
+	puts("receiveControlTest: mode change, APRS receive mute, volume knob, receive filter and burst LNA passed");
 	return 0;
 }

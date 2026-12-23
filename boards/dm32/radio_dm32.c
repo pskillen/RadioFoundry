@@ -158,6 +158,8 @@ static bool transmitting;
 static uint32_t tx_hz;		// TX frequency: the FM tone deviation, the LNA band between DMR bursts
 static bool tx_wide;
 static volatile bool dmr_keyed;		// DMR transmission on: the burst sequence may key the PA
+static volatile bool burst_tx;		// from a burst's switch to TX to its switch back: the LNA stays off
+static volatile bool lna_due;		// the transmission ended inside its last burst: burst_off turns the LNA on
 static volatile bool tx_uhf;
 static volatile uint16_t tx_drive;	// DAC B value for the transmission
 static volatile uint16_t fm_top;	// an FM transmission's top level drive (hal_radio_t.tx_drive_top), else 0
@@ -346,6 +348,8 @@ static bool ref_trim(int16_t ppb)
 // and back). Set-up B unmutes 0x50's TX audio at every burst; set-up A keeps it muted through the transmission (tx)
 static void burst_switch(void)
 {
+	lna_due = false;
+	burst_tx = true;	// before the LNA goes off: dmr_tx_done can't turn it on again
 	lna(tx_hz, false);
 	fd6818_dmr_burst_at(&fd, true, fd.variant->bw_dmr, synth_hz(tx_hz));
 	if (dmr_r40 != 0u && tx_hz != rx_hz) {
@@ -415,7 +419,8 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
 // then the PA off and the FD6818 back to RX. The LNA comes back on only when the transmission listens between its
 // bursts (an SFR's inbound slot, a repeater's outbound): otherwise the slot engine ignores what it hears, and the LNA
 // stays off to the transmission's end, as the radio's own firmware keeps it (hardware-dm32.md 8.5). Switched at every
-// burst, its supply step came inside every burst's start. rx_tune turns it on again at the end
+// burst, its supply step came inside every burst's start. At the transmission's end it comes on here when the slot
+// engine is idle by now, else from dmr_tx_done: a simplex hotspot stays keyed, so no rx_tune follows
 static void burst_off(hrc_rfburst_wait_fn wait)
 {
 	(void)wait;
@@ -425,9 +430,26 @@ static void burst_off(hrc_rfburst_wait_fn wait)
 #endif
 	pa_off();
 	fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, synth_hz(rx_hz));
-	if (!dmr_keyed || hrc_dmr_tx_listening()) {
+	burst_tx = false;	// before the engine is asked: one that goes idle after that has dmr_tx_done turn the LNA on
+	if (!dmr_keyed || lna_due || !hrc_dmr_tx_active() || hrc_dmr_tx_listening()) {
 		lna(rx_hz, true);
 	}
+}
+
+// hrc_dmr_board_t.tx_done: the radio receives again, though still keyed. The RF task's last burst_off may be done, or
+// still to come: it then turns the LNA on, even if the next transmission has begun (it may first wait for a
+// repeater's slots). Not keyed, the LNA is rx_tune's or the FM transmitter's
+static void dmr_tx_done(void)
+{
+	uint32_t s = hrc_irq_save();	// against the RF task's next burst_switch
+	if (dmr_keyed) {
+		if (burst_tx) {
+			lna_due = true;
+		} else {
+			lna(rx_hz, true);
+		}
+	}
+	hrc_irq_restore(s);
 }
 
 // The fall 300 us after the last symbol's point, inside the guard (hardware-dm32.md 8.5): the drive and the PA cut at
@@ -469,8 +491,8 @@ static uint16_t digital_rx_bw(void) { return fd.variant->bw_dmr; }
 #endif
 
 // air_verified: P25 (conventional and trunked) and NXDN at both rates checked both ways (hardware-dm32.md 17.3)
-static const hrc_dmr_board_t dmr_board = { .burst = &rf_board, .tx_end = dmr_tx_end, .listen_split = true,
-	.air_verified = true,
+static const hrc_dmr_board_t dmr_board = { .burst = &rf_board, .tx_end = dmr_tx_end, .tx_done = dmr_tx_done,
+	.listen_split = true, .air_verified = true,
 #if CONFIG_P25 && defined(BOARD_FD6818_B_C4FM_BW)
 	.rx_profile = rx_profile,
 #endif

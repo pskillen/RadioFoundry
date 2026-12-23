@@ -288,6 +288,9 @@ HRC_FLASHFUNC static void dmr_task(void *arg)
 		}
 #endif
 		while (hrc7000_dmr_pop(&eng, &ev, &burst)) {
+			if (ev.kind == DMR_EV_TX_DONE && brd->tx_done != NULL) {
+				brd->tx_done();	// before the stack, which may start its next transmission from the event
+			}
 			dmr_event_cb_t cb = stack_cb;
 			if (cb != NULL) {
 				cb(&ev, stack_ctx);

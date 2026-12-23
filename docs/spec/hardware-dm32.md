@@ -793,8 +793,11 @@ listen (`radio_sm.c`, hotspot_arm); with C1FE and the LNAs off at key-up, the ra
 burst. Found on a board with the same chips (measured there); DMR TX off air still passes on the DM-32UV with the change (measured).
 After a burst the LNA comes back on only when the transmission listens between its bursts (the modem's `tx_listen`: an
 SFR's inbound slot, a repeater's outbound; `hrc_dmr_tx_listening`). Otherwise it stays off to the transmission's end,
-as in the radio's own firmware. Switched on and off at every burst, its supply step came inside every burst's start,
-where the transmitted carrier wandered by about ±400 Hz for 2-17 ms.
+as in the radio's own firmware. It comes on again at that end however the transmission ends, even though the radio stays
+keyed: a simplex hotspot is keyed between its transmissions, so no receive set-up follows to turn it on. The last burst's
+TX off turns it on when the slot engine is idle by then, else the board's `tx_done` does (`hrc_dmr_board_t`). Checked on
+the host only (`receiveControlTest`), not on a radio. Switched on and off at every burst, its supply step came inside
+every burst's start, where the transmitted carrier wandered by about ±400 Hz for 2-17 ms.
 
 Split channels (RX and TX frequencies differ: a repeater or a duplex hotspot) have one synthesizer for both. RadioFoundry keeps
 it on the RX frequency from key-up on, so the radio hears the downlink's CACH and sync between bursts and can time its
