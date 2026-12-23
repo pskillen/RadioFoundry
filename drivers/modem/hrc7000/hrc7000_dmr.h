@@ -260,6 +260,9 @@ void hrc7000_dmr_tx_listen(hrc7000_dmr_t *e);
 // The transmission receives between its bursts (hrc7000_dmr_tx_listen, until it ends). A board reads it after each
 // burst (the RF task): without it the engine ignores what the radio hears while it sends
 bool hrc7000_dmr_tx_listening(const hrc7000_dmr_t *e);
+// No burst is left to send: asked in a burst's TX off, that burst was the last one. True before the engine has gone
+// idle (TX_DONE comes a slot later). Interrupts off, so a slot tick can't come in the middle
+bool hrc7000_dmr_tx_last_out(const hrc7000_dmr_t *e);
 bool hrc7000_dmr_tx_queue(hrc7000_dmr_t *e, const dmr_tx_burst_t *b);
 uint8_t hrc7000_dmr_tx_queue_space(const hrc7000_dmr_t *e);
 // b in place of the oldest queued DMR_BURST_EMPTY; the number of entries queued after it, -1 when there is none

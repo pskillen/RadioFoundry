@@ -18,7 +18,7 @@ static uint32_t dac;
 static uint16_t af, adc, bandwidth;
 static uint32_t regs[C7_RF_MODE / 4u + 1u];
 static bool end_beep, amplifier;
-static bool lna_uhf, tx_active, tx_listening;
+static bool lna_uhf, tx_last, tx_listening;	// tx_last: no burst left to send (hrc7000DmrTest has the engine's)
 
 void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t next)
 {
@@ -56,7 +56,7 @@ void hrc_pin_write(uint8_t pin, bool level)
 }
 void fd6818_dmr_burst_at(fd6818_t *dev, bool tx, uint16_t bw, uint32_t hz) {}
 void fd6818_tx_audio(fd6818_t *dev, bool on) {}
-bool hrc_dmr_tx_active(void) { return tx_active; }
+bool hrc_dmr_tx_last_out(void) { return tx_last; }
 bool hrc_dmr_tx_listening(void) { return tx_listening; }
 void hrc_dac_b_power(bool on) {}
 void hrc_dmr_enter(void) {}
@@ -190,14 +190,14 @@ static void tx_done(void)
 	if (dmr_board.tx_done != NULL) {
 		dmr_board.tx_done();
 	}
-	tx_active = begin_in_done;
+	tx_last = !begin_in_done;
 }
 
 // The engine goes idle in the burst's TX off, while the RF task sleeps in it
 static void done_in_wait(uint32_t us)
 {
 	(void)us;
-	tx_active = false;
+	tx_last = true;
 	tx_done();
 }
 
@@ -210,7 +210,7 @@ static void test_burst_lna(void)
 	rx_hz = tx_hz = 438800000;
 	dmr_r40 = 0;
 	dmr_keyed = true;
-	tx_active = true;
+	tx_last = false;
 	lna(rx_hz, true);
 
 	burst_on(no_wait, no_wait);
@@ -224,27 +224,27 @@ static void test_burst_lna(void)
 	assert(lna_uhf);	// ... and of one that does
 	tx_listening = false;
 
-	// The engine idle before the last burst's TX off
+	// The last burst's TX off, the engine still draining: on at once, not at the TX done a slot later
 	burst_on(no_wait, no_wait);
-	tx_active = false;
+	tx_last = true;
 	burst_off(no_wait);
 	assert(lna_uhf);
 	tx_done();
 	assert(lna_uhf);
 
-	// ... and after it
-	tx_active = true;
+	// An end not known at the burst's TX off (an abort, a stall)
+	tx_last = false;
 	burst_on(no_wait, no_wait);
 	burst_off(no_wait);
 	assert(!lna_uhf);
-	tx_active = false;
+	tx_last = true;
 	tx_done();
 	assert(lna_uhf);
 
 	// TX done while the burst is still on: the LNA waits for its TX off, and comes on there even when the next
 	// transmission has begun by then (it may need the repeater's slots before its first burst)
 	for (unsigned again = 0; again < 2; again++) {
-		tx_active = true;
+		tx_last = false;
 		burst_on(no_wait, no_wait);
 		begin_in_done = again;
 		done_in_wait(0);
@@ -259,7 +259,7 @@ static void test_burst_lna(void)
 
 	// Not keyed: the LNA is the receiver's and the FM transmitter's
 	dmr_keyed = false;
-	tx_active = false;
+	tx_last = true;
 	tx_done();
 	assert(!lna_uhf);
 }

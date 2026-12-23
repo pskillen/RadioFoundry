@@ -397,6 +397,17 @@ bool hrc_dmr_tx_listening(void)
 	return !AIR_ON() && hrc7000_dmr_tx_listening(&eng);
 }
 
+bool hrc_dmr_tx_last_out(void)
+{
+	if (!active || AIR_ON()) {
+		return true;	// an air interface transmission keys once: its TX off is its end
+	}
+	uint32_t s = hrc_irq_save();	// against a slot tick
+	bool last = hrc7000_dmr_tx_last_out(&eng);
+	hrc_irq_restore(s);
+	return last;
+}
+
 bool hrc_dmr_tx_active(void)
 {
 #if CONFIG_AIR

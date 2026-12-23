@@ -64,6 +64,9 @@ bool hrc_dmr_tx_active(void);
 // The transmission receives between its bursts (the modem's tx_listen: an SFR's inbound slot, a repeater's outbound
 // on a split channel). Without it the slot engine ignores what it hears while it sends
 bool hrc_dmr_tx_listening(void);
+// No burst is left to send, though the engine may stay active for another slot (hrc_dmr_tx_active). For a board's TX
+// off: that burst was the transmission's last. An abort or a stall after the TX off comes by tx_done only
+bool hrc_dmr_tx_last_out(void);
 void hrc_dmr_tx_drop(void);
 // FM receive audio (fm_rx_audio.c): fn runs from the modem's system interrupt for each half the modem fills; NULL
 // stops it. The system interrupt stays on for it outside DMR
@@ -108,6 +111,7 @@ static inline void hrc_dmr_rx_restart(void) {}
 static inline bool hrc_dmr_tx_end(void) { return false; }
 static inline bool hrc_dmr_tx_active(void) { return false; }
 static inline bool hrc_dmr_tx_listening(void) { return false; }
+static inline bool hrc_dmr_tx_last_out(void) { return true; }
 static inline void hrc_dmr_tx_drop(void) {}
 static inline bool hrc_dmr_fm_rx_hook(void (*fn)(void)) { (void)fn; return false; }
 #endif

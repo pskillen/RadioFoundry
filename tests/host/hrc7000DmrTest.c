@@ -724,6 +724,57 @@ static void test_tx_end_hold(void)
 	}
 }
 
+// hrc7000_dmr_tx_last_out at each burst's TX off, which comes just before or just after the slot tick that ends it
+// (after: with that tick's decision made). A board turns its receiver back on there, a slot before TX_DONE
+static void test_tx_last_out(void)
+{
+	static const uint8_t voice_call[] = { DMR_BURST_VOICE_LC_HEADER, DMR_BURST_VOICE, DMR_BURST_TERMINATOR_LC };
+	static const uint8_t data_list[] = { DMR_BURST_DATA_HEADER, DMR_BURST_RATE_12_DATA, DMR_BURST_RATE_12_DATA };
+	for (int end = 0; end < 2; end++) {	// tx_end after the terminator; the data list runs out
+		const uint8_t *kinds = end ? data_list : voice_call;
+		setup();
+		hrc7000_dmr_run(&eng);
+		CHECK(hrc7000_dmr_tx_last_out(&eng));
+		CHECK(hrc7000_dmr_tx_begin(&eng, DMR_TIMING_OWN, 1, DMR_ACCESS_IMPOLITE));
+		CHECK(!hrc7000_dmr_tx_last_out(&eng));	// the first burst is still to come
+		for (int i = 0; i < 3; i++) {
+			dmr_tx_burst_t b = { .kind = kinds[i], .len = 9 };
+			CHECK(hrc7000_dmr_tx_queue(&eng, &b));
+		}
+		if (!end) {
+			hrc7000_dmr_tx_end(&eng);	// asked for early: the queue goes out first
+		}
+		tick(true);
+		for (int i = 0; i < 3; i++) {
+			CHECK(!hrc7000_dmr_tx_last_out(&eng));	// armed, not on air yet
+			now += 27000;
+			hrc7000_dmr_isr_rftx(&eng);
+			now -= 27000;
+			tick(true);
+			bool last = i == 2;
+			CHECK(rf_state && hrc7000_dmr_tx_last_out(&eng) == last);	// a TX off just before the tick
+			tick(true);
+			CHECK(!rf_state && hrc7000_dmr_tx_last_out(&eng) == last);	// ... and just after it
+		}
+		CHECK(hrc7000_dmr_is_transmitting(&eng) && count_kind(DMR_EV_TX_DONE, NULL) == 0);
+		tick(true);
+		CHECK(!hrc7000_dmr_is_transmitting(&eng) && count_kind(DMR_EV_TX_DONE, NULL) == 1);
+		CHECK(hrc7000_dmr_tx_last_out(&eng));
+	}
+
+	// A voice call with an empty queue goes on (silence for the missing burst), until it is aborted
+	setup();
+	hrc7000_dmr_run(&eng);
+	CHECK(hrc7000_dmr_tx_begin(&eng, DMR_TIMING_OWN, 1, DMR_ACCESS_IMPOLITE));
+	dmr_tx_burst_t v = voice(0, 1);
+	CHECK(hrc7000_dmr_tx_queue(&eng, &v));
+	tick(true);
+	tick(true);
+	CHECK(!hrc7000_dmr_tx_last_out(&eng));
+	hrc7000_dmr_tx_abort(&eng);
+	CHECK(hrc7000_dmr_tx_last_out(&eng));
+}
+
 static void test_tx_edges(void)
 {
 	// tx_end with nothing queued and nothing sent finishes at once
@@ -2175,6 +2226,7 @@ int main(void)
 	test_cc_restore();
 	test_tx();
 	test_tx_end_hold();
+	test_tx_last_out();
 	test_tx_edges();
 	test_lost_requests();
 	test_tx_sync_and_listen();

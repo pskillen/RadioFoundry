@@ -419,8 +419,9 @@ static void burst_on(hrc_rfburst_wait_fn at, hrc_rfburst_wait_fn wait)
 // then the PA off and the FD6818 back to RX. The LNA comes back on only when the transmission listens between its
 // bursts (an SFR's inbound slot, a repeater's outbound): otherwise the slot engine ignores what it hears, and the LNA
 // stays off to the transmission's end, as the radio's own firmware keeps it (hardware-dm32.md 8.5). Switched at every
-// burst, its supply step came inside every burst's start. At the transmission's end it comes on here when the slot
-// engine is idle by now, else from dmr_tx_done: a simplex hotspot stays keyed, so no rx_tune follows
+// burst, its supply step came inside every burst's start. After the last burst it comes on here, before the engine has
+// ended the transmission: an answer can start at once, 25 ms before that end (modem-hrc7000.md 5.2a). dmr_tx_done has
+// the ends not known here (an abort, a stall): a simplex hotspot stays keyed, so no rx_tune follows
 static void burst_off(hrc_rfburst_wait_fn wait)
 {
 	(void)wait;
@@ -431,7 +432,7 @@ static void burst_off(hrc_rfburst_wait_fn wait)
 	pa_off();
 	fd6818_dmr_burst_at(&fd, false, fd.variant->bw_dmr, synth_hz(rx_hz));
 	burst_tx = false;	// before the engine is asked: one that goes idle after that has dmr_tx_done turn the LNA on
-	if (!dmr_keyed || lna_due || !hrc_dmr_tx_active() || hrc_dmr_tx_listening()) {
+	if (!dmr_keyed || lna_due || hrc_dmr_tx_last_out() || hrc_dmr_tx_listening()) {
 		lna(rx_hz, true);
 	}
 }
