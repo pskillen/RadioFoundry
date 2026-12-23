@@ -372,9 +372,10 @@ static void rx_band(void)
 }
 
 // The LNA off and the FD6818 idle then TX, on the TX frequency (a split channel's one synthesizer moves for the burst
-// and back). 0x40's TX word goes in before the switch, where it acts: on simplex one 50 us frame, 0.15 ms of
-// SWITCH_AHEAD_US with the switch. It is written once, unless the transmission listens between its bursts or moves the
-// synthesizer, which put the band word back. Set-up B unmutes 0x50's TX audio at every burst; set-up A keeps it muted through the transmission (tx)
+// and back). 0x40's TX word goes in before the switch, where it acts: on simplex one more frame ahead of the PA, the
+// first burst only (its time against SWITCH_AHEAD_US is not measured). It is written once, unless the transmission
+// listens between its bursts or moves the synthesizer, which put the band word back. Set-up B unmutes 0x50's TX audio
+// at every burst; set-up A keeps it muted through the transmission (tx)
 static void burst_switch(void)
 {
 	lna_due = false;

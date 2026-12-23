@@ -845,7 +845,7 @@ were taken with the earlier form, whose knee was in drive counts × ms.
 | FD6818 to TX on a split channel (the synthesizer to the TX frequency first) | 2.95 ms | LNA off, idle, frequency words, TX: 1.1-1.4 ms, so before the boost |
 | Boost, a step too slow for the window | 1.5 ms | DAC B = the lowest drive that brings the step up in the window, at most 1.2 × top |
 | Drive, a step fast enough by itself | knee × (top − dead) / (d − dead) + slope, at most 1.5 ms | DAC B = d |
-| FD6818 to TX on a simplex channel | 1.2 ms | LNA off, idle, TX: two state writes, 0.1 ms (0.15 ms with 0x40's TX word before them, 8.3); after the inbound burst before ours |
+| FD6818 to TX on a simplex channel | 1.2 ms | LNA off, idle, TX: two state writes, 0.1 ms (one more write with 0x40's TX word before them, 8.3, not measured); after the inbound burst before ours |
 | PA select high | 0.9 ms | |
 | Drive after a boost | 0.4 ms | DAC B = d |
 
