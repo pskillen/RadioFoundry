@@ -873,7 +873,7 @@ test("swapping an AES and an NXDN system's numbers moves each one's traffic keys
 	assert.equal(hexOf(getValue(area(img), MODE_KEY.traffic + 1)), "0001020000" + "6400");
 });
 
-import { importQdmr, exportQdmr } from "../static/js/codeplug/qdmr.js";
+import { importQdmr } from "../static/js/codeplug/qdmr.js";
 import { parse, stringify } from "../static/js/codeplug/yaml.js";
 
 // A Tier III system's own records: the short data poll setting (0x0800 + n) and the supplementary data (0x0900 + n),
