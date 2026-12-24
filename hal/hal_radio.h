@@ -143,11 +143,10 @@ typedef struct {
 	// stores it and applies it at the next transmission start, so any task may call it. NULL = no gain in the board's
 	// audio path: the digital modes then scale the samples before the vocoder and FM stays as it is
 	void (*mic_gain)(int8_t db);
-	// Optional: dB of gain on the mic PCM before DMR's vocoder encoder, at the setting's middle step, for a board
+	// Optional: dB of gain on the mic PCM before the digital modes' vocoder encoders, at the setting's middle step, for a board
 	// whose mic reaches the PCM quieter than other radios send it: one radio's digital voice decoded 13 dB under
 	// another maker's handheld's (measured off air), so the far end heard it faint. The core applies it with a peak
-	// limiter (radio/mic_gain.h), so a shout isn't clipped by it. 0 = as the board gives it. Not P25's yet: its voice
-	// path keeps the step alone
+	// limiter (radio/mic_gain.h), so a shout isn't clipped by it. 0 = as the board gives it
 	int8_t mic_pcm_db;
 	// Optional: dB of gain on decoded digital voice (DMR, NXDN, YSF, P25) before it reaches the speaker, for a board whose
 	// speaker path plays it quieter than its FM: a call's speech decodes well under full scale. The core applies it with

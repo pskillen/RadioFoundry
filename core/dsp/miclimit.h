@@ -34,7 +34,7 @@
 // one for the ADC and the analogue path to settle. 60 ms of key-up, silent on air
 #define MICLIMIT_KEYUP_BLOCKS	3u
 // dB range of miclimit_db_q8: wide enough for a board's trim (up to 24) plus the setting's -10..+10, plus a codec's
-// input gain (m17Voice.h, p25Voice.h). 48 dB is the most a Q8 gain in 16 bits holds, and full scale times it still
+// input gain (m17Voice.h, imbeVoice.h). 48 dB is the most a Q8 gain in 16 bits holds, and full scale times it still
 // fits the block's 32-bit product
 #define MICLIMIT_DB_MIN		(-12)
 #define MICLIMIT_DB_MAX		48

@@ -1338,11 +1338,11 @@ captured on an SDR and decoded in software): speech at -31 dBFS (rms of the loud
 under another maker's handheld's digital voice decoded the same way (-18 dBFS); clear, only quiet. The encoder reaches
 full scale (the bench's speech clip on DMR), so the level is lost in the mic path: GCR_ADCL's 11 dB, with no other
 gain. The board leaves the register as it is (it also feeds the VOX meter) and asks for gain on the PCM before the
-vocoders' encoders (DMR, NXDN and M17), with the core's high-pass and peak limiter (`hal_radio_t.mic_pcm_db`,
+vocoders' encoders (DMR, NXDN, P25, YSF and M17; P25, YSF VW and M17 add their codec's own gain), with the core's high-pass and peak limiter (`hal_radio_t.mic_pcm_db`,
 [radio-features.md](radio-features.md) 3.6). It was 12 dB. On air with M17 (2026-11-29, cable out, PTB14 low) +12
 decoded at -46 dBFS RMS at step 5 and -37 dBFS RMS / -19 peak at step 10 (+22, the top of the setting, the limiter
 never cutting), against about -16 / -1.5 for a normal M17 radio. It is now **24 dB** (step 5 near what step 10 gave,
-step 10 +34 dB): a provisional figure, pending a bench sweep of the levels against the setting.
+step 10 +34 dB): a provisional figure, pending a bench sweep of the levels against the setting, in every digital mode.
 
 APRS AFSK transmit (measured on the SDR bench, a UHF test frequency, 25 kHz, lowest power): the tones go out with
 the microphone on the DMR path (0x2E = 0) and the codec's microphone muted. On the FM path (0x2E = 1) the microphone

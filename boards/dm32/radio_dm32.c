@@ -1230,7 +1230,8 @@ bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool 
 }
 
 // Digital gain on the mic PCM before the vocoders' encoders (DMR's AMBE+2, NXDN through the same path, M17's Codec 2;
-// hal_radio_t.mic_pcm_db, with the core's high-pass and limiter). P25 and FM don't read it. First 12 dB, from DMR off
+// hal_radio_t.mic_pcm_db, with the core's high-pass and limiter). P25's encoder (and YSF VW's) takes it too, with
+// IMBE_VOICE_CODEC_DB on top (core/imbe/imbeVoice.h). Only FM doesn't read it. First 12 dB, from DMR off
 // air on 2026-11-19 (speech decoded at -31 dBFS against another maker's handheld's -18). On air with M17 on 2026-11-29
 // (PTB14 low, cable out) +12 left the decoded voice at -46 dBFS RMS at step 5 and -37 / -19 peak at step 10 (+22, the
 // top of the setting, the limiter never cutting) against about -16 / -1.5 for a normal M17 radio. 24 puts step 5 near
