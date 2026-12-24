@@ -13,12 +13,19 @@ BOARD_NOT_WRITTEN += SFR_CWID	# needs SFR (above)
 BOARD_NOT_WRITTEN += VOX	# no microphone level: the microphone reaches only the DMR baseband (hal_power_t.mic_level)
 BOARD_NOT_WRITTEN += REF_TRIM	# the reference oscillator trim (hal_radio_t.ref_trim)
 BOARD_NOT_WRITTEN += SPEAKER_SELECT	# the speaker microphone's own speaker path (hal_radio_t.speaker_select)
+BOARD_NOT_WRITTEN += THERMAL	# no MCU die sensor (TEMP_KIND_MCU in board_t.temp) is written for this radio
 BOARD_REQUIRED := FM
 # Beeps: a tone on PB9 through the radio's tone hook (radio_d890uv.c beep_tone()). The MCU has no PCM path of its
 # own: the baseband sends the microphone's PCM to the P25 voice codec (BOARD_MODEM_PCM, modem-sct.md 7.3), the codec
 # on a task of its own; between transmissions the baseband plays the codec's blocks on the speaker (pcm_play_io)
 BOARD_NO_PCM := y
 BOARD_MODEM_PCM := y
+# M17 (core/m17, docs/spec/m17.md): 4FSK 4800 Bd through the soft modem on the same MCU modulation path as P25's, and its
+# voice through Codec 2 3200 on the MCU, over the modem's microphone and speaker PCM as P25's full-rate voice is
+CONFIG_M17 ?= $(CONFIG_DMR)
+CONFIG_M17_VOICE ?= $(CONFIG_M17)
+# Voice transmit needs the codec workspace in static RAM (the encoder; m17Voice.c): the board has the RAM for it
+CONFIG_M17_STATIC_CODEC ?= $(CONFIG_M17_VOICE)
 # The core's storage in RadioFoundry's own NAND block ranges (d890uv.h)
 CONFIG_NAND_STORAGE ?= y
 # The Bluetooth module behind the option board, found by asking it at start (not every unit has it)

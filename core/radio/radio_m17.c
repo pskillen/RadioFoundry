@@ -47,6 +47,49 @@ typedef struct {
 
 _Static_assert(sizeof(m17_block_t) <= 4096, "M17 engine block does not fit a lend block");
 
+#if CONFIG_M17_VOICE && RFOUNDRY_NO_PCM
+// A board with no PCM path of its own (a baseband that sends the microphone's 8 kHz blocks and plays
+// the MCU's on the speaker) takes M17 voice over the modem's PCM stream, as P25's full-rate voice does
+// (radio_imbe.c): DMR is stopped while either runs. The audio
+// task and the radio task never use the shim at once: the stream starts and stops in the radio task's calls
+// The stream's block is static, not in the session's lent memory: that block has to stay as it is (m17_block_t)
+static int16_t modem_pcm_blk[HAL_DMR_PCM_WORDS] __attribute__((aligned(4)));
+static int16_t *modem_blk;
+static bool modem_used;
+
+static bool modem_start(audio_block_cb_t cb, void *ctx)
+{
+	return modem_blk != NULL && board.dmr->pcm_start(modem_blk, cb, ctx);
+}
+
+static void modem_stop(void)
+{
+	board.dmr->pcm_stop();
+}
+
+static const hal_audio_t modem_audio = { .start = modem_start, .stop = modem_stop, .slow_start = true };
+
+bool radio_m17_modem_pcm(void)
+{
+	return modem_used;
+}
+
+#if CONFIG_M17_STATIC_CODEC
+// A transmission on the modem stream's microphone, from before key-up to after the board's tx_off
+static void modem_pcm_tx(bool on)
+{
+	if (modem_used && board.dmr->pcm_tx != NULL)
+		board.dmr->pcm_tx(on);
+}
+#endif
+#else
+bool radio_m17_modem_pcm(void)
+{
+	return false;
+}
+#define modem_pcm_tx(on) ((void)(on))
+#endif
+
 static const radio_m17_settings_t defaults = {
 	.can = 0, .can_squelch = false, .dst = M17_ADDR_BROADCAST, .callsign = "",
 };
@@ -311,7 +354,14 @@ void radio_m17_init(void)
 	set = defaults;
 	applied = defaults;
 #if CONFIG_M17_VOICE
+#if RFOUNDRY_NO_PCM
+	modem_blk = modem_pcm_blk;
+	modem_used = board.audio == NULL && board.dmr != NULL && board.dmr->pcm_start != NULL &&
+		     board.dmr->pcm_stop != NULL;
+	m17VoiceInit(modem_used ? &modem_audio : board.audio);
+#else
 	m17VoiceInit(board.audio);
+#endif
 	m17VoiceSetSpkGainQ8(radio_voice_gain_q8());
 #endif
 }
@@ -1118,8 +1168,13 @@ static bool m17_tx_prepare(void)
 	}
 #endif
 #if CONFIG_M17_STATIC_CODEC
-	if (b->tx.cfg.tx_kind == M17_TX_VOICE && !m17VoiceTxStart(&static_codec.enc))
-		return false;
+	if (b->tx.cfg.tx_kind == M17_TX_VOICE) {
+		modem_pcm_tx(true);	// before the stream starts and the board keys
+		if (!m17VoiceTxStart(&static_codec.enc)) {
+			modem_pcm_tx(false);
+			return false;
+		}
+	}
 #endif
 	if (!m17_engine_tx_start(&b->tx, 0, NULL, 0))
 		goto fail_voice;
@@ -1128,6 +1183,7 @@ static bool m17_tx_prepare(void)
 fail_voice:
 #if CONFIG_M17_STATIC_CODEC
 	m17VoiceTxStop();
+	modem_pcm_tx(false);
 	air_session_tx_abort(&b->session);
 #endif
 	return false;
@@ -1205,8 +1261,10 @@ static void m17_tx_clear(void)
 {
 	if (blk != NULL) {
 #if CONFIG_M17_STATIC_CODEC
-		if (blk->tx.cfg.tx_kind == M17_TX_VOICE && air_session_tx_state(&blk->session) == AIR_TX_DONE)
+		if (blk->tx.cfg.tx_kind == M17_TX_VOICE && air_session_tx_state(&blk->session) == AIR_TX_DONE) {
 			m17VoiceTxStop();
+			modem_pcm_tx(false);	// the engine is off the air: the board's tx_off has run
+		}
 #endif
 #if CONFIG_M17_PACKET
 		if (blk->tx.cfg.tx_kind == M17_TX_PACKET) {

@@ -49,6 +49,12 @@ uint32_t hal_micros(void)
 	return (uint32_t)(cycles_now() / (SystemCoreClock / 1000000u));
 }
 
+// The CPU's own cycle counter (DWT), for the M17 codec bench: an unsigned difference measures across a wrap
+uint32_t hal_cycles(void)
+{
+	return DWT->CYCCNT;
+}
+
 void hal_delay_us(uint32_t us)
 {
 	uint64_t end = cycles_now() + (uint64_t)us * (SystemCoreClock / 1000000u);

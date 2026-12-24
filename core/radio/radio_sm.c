@@ -920,6 +920,15 @@ static void outputs(radio_sm_t *sm)
 		open = radio_p25_speaker_path(sm->view.p25.p2);
 	}
 #endif
+#if CONFIG_M17_VOICE
+	// A board whose voice rides the modem's PCM stream (no PCM path of its own): the board's path opens for a call played
+	if (sm->view.ch.mode == RADIO_MODE_M17 && radio_m17_modem_pcm() && !tx && sm->view.state == RS_RX &&
+	    (sm->view.m17.flags & RADIO_M17_RX) != 0 && sm->view.m17.rx_state == RADIO_M17_RX_VOICE) {
+		green = true;
+		digital_rx = true;
+		open = true;
+	}
+#endif
 #if CONFIG_NXDN
 	if (sm->view.ch.mode == RADIO_MODE_NXDN && !tx && sm->view.state == RS_RX &&
 	    (sm->view.nxdn.flags & RADIO_NXDN_PLAYED) != 0) {

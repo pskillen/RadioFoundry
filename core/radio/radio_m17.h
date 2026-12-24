@@ -107,6 +107,9 @@ typedef struct {
 extern const radio_air_ops_t radio_m17_air;
 
 void radio_m17_init(void);
+// M17 voice runs on the DMR modem's PCM stream (a board with no PCM path of its own, hal_dmr_modem_t.pcm_start), as
+// P25's does: the board's speaker path is opened for a call played (radio_sm.c outputs)
+bool radio_m17_modem_pcm(void);
 // The board's provider gives M17 something (receive or transmit): what the UI and the mode request offer
 bool radio_m17_fits(void);
 // What the provider gives the M17 profile (AIR_FIT_*; any task)

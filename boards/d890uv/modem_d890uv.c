@@ -38,10 +38,10 @@
 #define MODEM_TASK_PRIORITY	(configMAX_PRIORITIES - 2)
 #if CONFIG_AIR
 // The air modes' poll (sct_board_air_task)
-#define AIR_TASK_STACK		612	// words: 2,100 bytes deep (make stack-check: a YSF voice frame starts the voice stream), with the overhead and margin
+#define AIR_TASK_STACK		620	// words: 2,124 bytes deep with M17 (make stack-check: its sync search), with the overhead and margin
 #define AIR_TASK_PRIORITY	MODEM_TASK_PRIORITY
 #endif
-#if CONFIG_IMBE
+#if CONFIG_IMBE || CONFIG_M17_VOICE
 // Just below the modem task: the poll and the air task preempt an encode
 #define VOCODER_TASK_STACK	516	// words: 1,696 bytes deep with the IMBE encoder (make stack-check), the overhead and margin
 #define VOCODER_TASK_PRIORITY	(MODEM_TASK_PRIORITY - 1)
@@ -259,7 +259,7 @@ static const sct_dmr_port_t port = {
 	.codec_rec_end = &mic_digital,
 	.codec_rec_count = 1,
 	.ready = sct_board_ready,
-#if CONFIG_IMBE
+#if CONFIG_IMBE || CONFIG_M17_VOICE
 	// The DMR image's microphone recorder (VOCODER_IO_SET bit 0) and its playback of the MCU's blocks (bit 7),
 	// one at a time (modem-sct.md 7.3)
 	.pcm_rec_io = 0x01,
@@ -545,7 +545,7 @@ void d890uv_modem_init(void)
 #if CONFIG_AIR
 	RTOS_TASK(sct_board_air_task, "air", AIR_TASK_STACK, NULL, AIR_TASK_PRIORITY, NULL);
 #endif
-#if CONFIG_IMBE
+#if CONFIG_IMBE || CONFIG_M17_VOICE
 	RTOS_TASK(sct_board_vocoder_task, "vocoder", VOCODER_TASK_STACK, NULL, VOCODER_TASK_PRIORITY, NULL);
 #endif
 }
