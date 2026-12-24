@@ -18,7 +18,7 @@
 task prvIdleTask configMINIMAL_STACK_SIZE
 
 # The audio job callback crosses the board HAL and the deferred dispatcher.
-ptr defer stm32_i2s_pcm_defer hrc_audio_pcm_defer
+ptr defer hrc_pcm_defer hrc_audio_pcm_defer
 call audio_job_service core/radio/radio_m17.c:bench_audio
 
 # The stock AMBE+2 codec runs on the calling task's stack. STM32: the largest stock codec's peak, 4046 bytes
