@@ -72,20 +72,18 @@ static void test_log(void)
 	mic_test_shown(&t, &o);
 	CHECK(o.path == 1 && o.link_ms == MIC_TEST_LINK_NEVER);
 	// Transmissions no PTT started (a beacon, DMR data), with the headset routed: nothing of the record changes
-	mic_test_word(&t, 1);
 	SENT("AT+MICEN=1", 12010);
 	mic_test_heard(&t, "OK", 12020);
 	mic_test_unkey(&t);
 	mic_test_key(&t, 20000, false);
 	mic_test_headset(&t, 3, 0x1B);
-	mic_test_word(&t, 2);
 	SENT("AT+AUDIO=1", 20010);
 	mic_test_heard(&t, "OK", 20020);
 	mic_test_heard(&t, "+AUDIO:1", 20030);
 	SENT("AT+MICEN=1", 20040);
 	mic_test_heard(&t, "ERR", 20050);
 	mic_test_shown(&t, &o);
-	CHECK(o.path == 1 && o.lines == 0x18 && o.fm_word == 1);
+	CHECK(o.path == 1 && o.lines == 0x18);
 	CHECK(o.audio == MIC_TEST_REPLY_ERR && o.micen == MIC_TEST_REPLY_OK && o.link_ms == MIC_TEST_LINK_NEVER);
 }
 

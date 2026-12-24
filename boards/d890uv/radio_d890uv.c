@@ -531,7 +531,6 @@ static uint8_t mux_now = MUX_DEFAULT;
 #if CONFIG_BT_MIC_TEST
 // TEST ONLY (hal_mic_test.h): RAM only, and the record is under the same lock as the switch's lines
 static volatile uint8_t mic_path;
-static volatile bool mic_fm_new;
 static mic_test_t mic_test;
 #endif
 
@@ -582,16 +581,6 @@ void hal_mic_test_set_path(uint8_t path)
 {
 	mic_path = path < MIC_TEST_PATHS ? path : 0u;
 	mux_write();	// at once, an over running included
-}
-
-bool hal_mic_test_fm_new(void)
-{
-	return mic_fm_new;
-}
-
-void hal_mic_test_set_fm_new(bool on)
-{
-	mic_fm_new = on;	// taken at the next key-up (tx())
 }
 
 void hal_mic_test_last(mic_test_over_t *out)
@@ -1412,16 +1401,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 
 	air_drive = (uint16_t)((air_drive & 0xFF00u) | (fine > 0xFFu ? 0xFFu : fine));
 	wx4818n_tx_drive(c, air && drive != 0 ? air_drive : drive, lvl);
-#if CONFIG_BT_MIC_TEST
-	// TEST ONLY: FM voice's word by the bench's choice; every other mode keeps R19_TX
-	if (mode == RADIO_MODE_FM) {
-		mic_test_word(&mic_test, mic_fm_new ? 2u : 1u);
-		rfbus_write(c->bus, 0x19, mic_fm_new ? MIC_TEST_R19_NEW : MIC_TEST_R19_OLD);
-	} else
-#endif
-	{
-		rfbus_write(c->bus, 0x19, R19_TX);
-	}
+	rfbus_write(c->bus, 0x19, R19_TX);
 	rfbus_write(c->bus, WX4818N_REG_OUT, r5c(hz));
 	tx_wide = wide && !air;
 	tx_dcs = tone == WX4818N_TONE_DCS || tone == WX4818N_TONE_DCS_INV;

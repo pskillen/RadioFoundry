@@ -16,10 +16,6 @@ static const uint8_t mic_test_lines[MIC_TEST_PATHS] = {
 	0x1B,	// D: state 7's lines and PA1: the radio's microphone off, and state 7 has a recorded DMR decode (mux_lines.h)
 };
 
-// FM voice's 0x19 on chip 0: the old word, and one without bit 2 and bit 5. Which is right is not measured here
-#define MIC_TEST_R19_OLD	0x03A5u
-#define MIC_TEST_R19_NEW	0x0381u
-
 #define MIC_TEST_REPLY_MS	2000u
 
 typedef struct {
@@ -111,14 +107,6 @@ static inline void mic_test_heard(mic_test_t *t, const char *s, uint32_t now)
 		if (t->link && t->keyed && t->cur.link_ms == MIC_TEST_LINK_NEVER) {
 			t->cur.link_ms = (int32_t)(now - t->key_ms);
 		}
-	}
-}
-
-// FM voice's word of this transmission (mic_test_over_t.fm_word)
-static inline void mic_test_word(mic_test_t *t, uint8_t word)
-{
-	if (t->keyed) {
-		t->cur.fm_word = word;
 	}
 }
 

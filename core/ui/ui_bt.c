@@ -29,7 +29,7 @@ enum {
 	R_HOST,
 #endif
 #if CONFIG_BT_MIC_TEST
-	R_MIC_PATH, R_FM_TX, R_MIC_LOG,	// TEST ONLY, not translated
+	R_MIC_PATH, R_MIC_LOG,	// TEST ONLY, not translated
 #endif
 	R_COUNT
 };
@@ -185,12 +185,9 @@ static void bt_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->value, sizeof it->value);
 #if CONFIG_BT_MIC_TEST
 	if (i >= R_MIC_PATH) {
-		str_copy(it->label, sizeof it->label, i == R_MIC_PATH ? "Mic path (test)" :
-			 i == R_FM_TX ? "FM TX (test)" : "Mic test log");
+		str_copy(it->label, sizeof it->label, i == R_MIC_PATH ? "Mic path (test)" : "Mic test log");
 		if (i == R_MIC_PATH)
 			sb_chr(&b, (char)('A' + hal_mic_test_path()));
-		else if (i == R_FM_TX)
-			sb_str(&b, hal_mic_test_fm_new() ? "New" : "Old");
 		if (why_not(i) != NULL)
 			it->flags |= UI_ITEM_DIM;
 		return;
@@ -292,7 +289,6 @@ static void bt_select(uint16_t i, bool hold)
 	case R_ON: set(UI_SET_BLUETOOTH, !bt_on()); break;
 #if CONFIG_BT_MIC_TEST
 	case R_MIC_PATH: hal_mic_test_set_path((uint8_t)((hal_mic_test_path() + 1u) % MIC_TEST_PATHS)); break;
-	case R_FM_TX: hal_mic_test_set_fm_new(!hal_mic_test_fm_new()); break;
 	case R_MIC_LOG: ui_push(SCR_BT_MIC_LOG, 0); break;
 #endif
 	case R_PAIR:
@@ -647,13 +643,13 @@ const ui_scr_def_t ui_bt_ask_screen = {
 #if CONFIG_BT_MIC_TEST
 // ======================= TEST ONLY: the last headset over, to be photographed =======================
 
-enum { L_PATH, L_AUDIO, L_MICEN, L_LINK, L_LEVEL, L_FM, L_COUNT };
+enum { L_PATH, L_AUDIO, L_MICEN, L_LINK, L_LEVEL, L_COUNT };
 
 static uint16_t log_count(void) { return L_COUNT; }
 
 static void log_item(uint16_t i, ui_item_t *it)
 {
-	static const char *const labels[L_COUNT] = { "Path, lines", "AT+AUDIO=1", "AT+MICEN=1", "Link open", "Mic level", "FM TX" };
+	static const char *const labels[L_COUNT] = { "Path, lines", "AT+AUDIO=1", "AT+MICEN=1", "Link open", "Mic level" };
 	static const char *const replies[] = { "none", "OK", "ERR" };
 	mic_test_over_t o;
 	sbuf_t b;
@@ -682,7 +678,6 @@ static void log_item(uint16_t i, ui_item_t *it)
 			sb_str(&b, " ms");
 		}
 		break;
-	case L_FM: sb_str(&b, o.fm_word == 2u ? "New" : o.fm_word == 1u ? "Old" : "-"); break;
 	default: sb_str(&b, "n/a"); break;	// no cheap reading of the baseband's microphone in transmit
 	}
 }
