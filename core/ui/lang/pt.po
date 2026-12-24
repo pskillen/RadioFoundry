@@ -557,6 +557,11 @@ msgctxt "QUICK_WHY_FM_ONLY_YSF_CHANNEL"
 msgid "FM only: this is YSF"
 msgstr "Só em FM: canal YSF"
 
+#: core/ui/ui_app.c
+msgctxt "QUICK_WHY_FM_ONLY_DPMR_CHANNEL"
+msgid "FM only: this is dPMR"
+msgstr ""
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_NOT_IN_BUILD"
 msgid "Not in this build"
@@ -1253,6 +1258,21 @@ msgid "Bluetooth is still starting"
 msgstr "Bluetooth iniciando"
 
 #: core/ui/ui_bt.c
+msgctxt "BT_VALUE_RADIO"
+msgid "Radio"
+msgstr ""
+
+#: core/ui/ui_bt.c
+msgctxt "BT_VALUE_BOTH"
+msgid "Both"
+msgstr ""
+
+#: core/ui/ui_bt.c
+msgctxt "BT_VALUE_BY_PTT"
+msgid "By PTT"
+msgstr ""
+
+#: core/ui/ui_bt.c
 msgctxt "BT_ROW_PAIR_DEVICE"
 msgid "Pair a device"
 msgstr "Parear dispositivo"
@@ -1303,9 +1323,14 @@ msgid "Headset volume"
 msgstr "Vol. do headset"
 
 #: core/ui/ui_bt.c
-msgctxt "BT_ROW_RADIO_SPEAKER_TOO"
-msgid "Radio speaker too"
-msgstr "Alto-falante também"
+msgctxt "BT_ROW_SPEAKER"
+msgid "Speaker"
+msgstr ""
+
+#: core/ui/ui_bt.c
+msgctxt "BT_ROW_MICROPHONE"
+msgid "Microphone"
+msgstr ""
 
 #: core/ui/ui_bt.c
 msgctxt "BT_ROW_COMPUTER_LINK"
@@ -1661,6 +1686,11 @@ msgstr "Chamada NXDN"
 msgctxt "DUAL_VALUE_YSF_CALL"
 msgid "YSF call"
 msgstr "Chamada YSF"
+
+#: core/ui/ui_dual.c
+msgctxt "DUAL_VALUE_DPMR_CALL"
+msgid "dPMR call"
+msgstr ""
 
 #: core/ui/ui_dual.c
 msgctxt "DUAL_VALUE_AM_SIGNAL"
@@ -2742,6 +2772,26 @@ msgctxt "CHAN_LABEL_RATE"
 msgid "Rate"
 msgstr "Taxa"
 
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_ADDRESSING"
+msgid "Addressing"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_CALL_ID"
+msgid "Call ID"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_OWN_ID"
+msgid "Own ID"
+msgstr "ID próprio"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_SQUELCH"
+msgid "Squelch"
+msgstr ""
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "M17_LABEL_CAN"
 msgid "CAN"
@@ -2803,11 +2853,6 @@ msgid "RX group list"
 msgstr "Lista de grupos RX"
 
 #: core/ui/ui_menus.c
-msgctxt "CHAN_LABEL_OWN_ID"
-msgid "Own ID"
-msgstr "ID próprio"
-
-#: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DIRECT_MODE"
 msgid "Direct mode"
 msgstr "Modo direto"
@@ -2861,6 +2906,26 @@ msgstr "Salvar como canal novo"
 msgctxt "CHAN_LABEL_TALKAROUND"
 msgid "Talkaround"
 msgstr "Talkaround"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_CH_CODE"
+msgid "Ch code"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_COMMON_ID"
+msgid "Common ID"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_ADDR_24BIT"
+msgid "24-bit"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_SQL_BY_ID"
+msgid "By ID"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_YES"
@@ -2946,6 +3011,11 @@ msgstr "CAN vai de 0 a 15"
 msgctxt "CHAN_TOAST_NAC_REPEATER"
 msgid "F7F is for repeaters"
 msgstr "F7F é para repetidoras"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_TOAST_DPMR_NUMBER"
+msgid "dPMR numbers have 7 digits"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_TIMEOUT_RANGE"
@@ -4778,6 +4848,11 @@ msgid "RX past bands"
 msgstr "RX fora das bandas"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_SOFT_MODEM_OFFSET"
+msgid "Soft modem offset"
+msgstr ""
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FREQ_TRIM"
 msgid "Freq trim"
 msgstr "Ajuste de freq"
@@ -6091,6 +6166,11 @@ msgstr "Outro TG: não tocado"
 msgctxt "CALL_HINT_MON_DMON"
 msgid "MON: digital monitor"
 msgstr "MON: monitor digital"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_WHY_OTHER_ID"
+msgid "Other ID: not played"
+msgstr ""
 
 #: core/ui/ui_screens.c
 msgctxt "CALL_WHY_NOT_DN"

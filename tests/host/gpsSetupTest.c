@@ -62,7 +62,7 @@ int main(void)
 	gps_setup_send("", put);
 	CHECK(out_n == 0);
 
-	// "$" alone: any sentence, for a module not known by one of its own (the AT-D890UV)
+	// "$" alone: any sentence, for a module not known by one of its own
 	static const gps_setup_t any[] = { { "$", "CFGMSG,0,0,1\nCFGMSG,0,3,1\n" } };
 	CHECK(find(any, 1, "$GNRMC,,V,,,,,,,,,,N*4D") == &any[0]);
 	CHECK(find(any, 1, "") == NULL);
