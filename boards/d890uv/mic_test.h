@@ -13,6 +13,7 @@ static const uint8_t mic_test_lines[MIC_TEST_PATHS] = {
 	0x1A,	// A: PA1, PE0, PD1: the radio's microphone off, the modulation still in
 	0x18,	// B: PA1, PE0: PD1 low too (no DMR voice was decoded with PE0 alone, so this may send silence)
 	0x12,	// C: PA1, PD1: the radio's microphone left connected, as 7bd460846 did
+	0x1B,	// D: state 7's lines and PA1: the radio's microphone off, and state 7 has a recorded DMR decode (mux_lines.h)
 };
 
 // FM voice's 0x19 on chip 0: the old word, and one without bit 2 and bit 5. Which is right is not measured here
@@ -29,9 +30,14 @@ typedef struct {
 	uint32_t key_ms, sent_ms;
 } mic_test_t;
 
-// The switch went to voice transmit from receive or idle
-static inline void mic_test_key(mic_test_t *t, uint32_t now)
+// The switch went to voice transmit from receive or idle; ptt: a PTT is held. A transmission the radio makes on its
+// own (an APRS beacon, DMR data) isn't recorded: the last over stays
+static inline void mic_test_key(mic_test_t *t, uint32_t now, bool ptt)
 {
+	if (!ptt) {
+		t->keyed = false;
+		return;
+	}
 	if (t->cur.headset) {
 		t->last = t->cur;
 	}
@@ -76,7 +82,7 @@ static inline void mic_test_sent(mic_test_t *t, const char *s, uint16_t n, uint3
 		if (t->keyed) {
 			t->cur.audio = MIC_TEST_REPLY_NONE;
 		}
-	} else if (mic_test_is(s, n, "AT+MICEN=1")) {
+	} else if (mic_test_is(s, n, "AT+MICEN=1") && t->keyed) {
 		t->pending = 2;
 		t->cur.micen = MIC_TEST_REPLY_NONE;
 	}
@@ -91,7 +97,7 @@ static inline void mic_test_heard(mic_test_t *t, const char *s, uint32_t now)
 	if (reply != MIC_TEST_REPLY_NONE) {
 		if (t->pending != 0u && now - t->sent_ms < MIC_TEST_REPLY_MS) {
 			if (t->pending == 2u) {
-				t->cur.micen = reply;	// sent only while transmitting: this over's
+				t->cur.micen = reply;	// sent during the recorded over
 			} else {
 				t->audio = reply;
 				if (t->keyed) {
@@ -105,6 +111,14 @@ static inline void mic_test_heard(mic_test_t *t, const char *s, uint32_t now)
 		if (t->link && t->keyed && t->cur.link_ms == MIC_TEST_LINK_NEVER) {
 			t->cur.link_ms = (int32_t)(now - t->key_ms);
 		}
+	}
+}
+
+// FM voice's word of this transmission (mic_test_over_t.fm_word)
+static inline void mic_test_word(mic_test_t *t, uint8_t word)
+{
+	if (t->keyed) {
+		t->cur.fm_word = word;
 	}
 }
 

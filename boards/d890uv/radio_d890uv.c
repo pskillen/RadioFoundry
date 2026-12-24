@@ -562,7 +562,7 @@ static void mux_set(uint8_t state)
 	// A key-up is voice transmit from receive or idle: back from a tone passage is the same over
 	uint32_t lock = d890uv_rf_lock();
 	if (state == MUX_DMR_TX && mux_now != MUX_DMR_TX && mux_now != MUX_TX_TAP) {
-		mic_test_key(&mic_test, hal_millis());
+		mic_test_key(&mic_test, hal_millis(), d890uv_ptt_held());
 	} else if (state != MUX_DMR_TX && state != MUX_TX_TAP) {
 		mic_test_unkey(&mic_test);
 	}
@@ -1415,7 +1415,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 #if CONFIG_BT_MIC_TEST
 	// TEST ONLY: FM voice's word by the bench's choice; every other mode keeps R19_TX
 	if (mode == RADIO_MODE_FM) {
-		mic_test.cur.fm_word = mic_fm_new ? 2u : 1u;
+		mic_test_word(&mic_test, mic_fm_new ? 2u : 1u);
 		rfbus_write(c->bus, 0x19, mic_fm_new ? MIC_TEST_R19_NEW : MIC_TEST_R19_OLD);
 	} else
 #endif

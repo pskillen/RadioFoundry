@@ -12,9 +12,10 @@ static int failures;
 
 static void test_paths(void)
 {
-	static const uint8_t want[MIC_TEST_PATHS] = { 0x1A, 0x18, 0x12 };
+	static const uint8_t want[] = { 0x1A, 0x18, 0x12, 0x1B };
+	CHECK(MIC_TEST_PATHS == sizeof(want));
 	static const uint8_t voice[] = { MUX_TX_MIC, MUX_DMR_TX };	// FM; DMR and the air modes
-	for (unsigned p = 0; p < MIC_TEST_PATHS; p++) {
+	for (unsigned p = 0; p < sizeof(want) && p < MIC_TEST_PATHS; p++) {
 		for (unsigned v = 0; v < sizeof(voice); v++) {
 			CHECK(d890uv_mux_lines(voice[v], BT_ROUTE_TX, mic_test_lines[p]) == want[p]);
 			CHECK(d890uv_mux_lines(voice[v], BT_ROUTE_NONE, mic_test_lines[p]) == 0x02);
@@ -36,7 +37,7 @@ static void test_log(void)
 	mic_test_shown(&t, &o);
 	CHECK(!o.headset);
 	// From idle: the link and the microphone path asked after the key-up
-	mic_test_key(&t, 1000);
+	mic_test_key(&t, 1000, true);
 	mic_test_headset(&t, 0, 0x1A);
 	SENT("AT+AUDIO=1", 1010);
 	mic_test_heard(&t, "OK", 1040);
@@ -50,12 +51,12 @@ static void test_log(void)
 	// A received call, then an over from the radio's own microphone: the headset's stays
 	SENT("AT+AUDIO=1", 2000);
 	mic_test_heard(&t, "ERR", 2010);
-	mic_test_key(&t, 3000);
+	mic_test_key(&t, 3000, true);
 	mic_test_unkey(&t);
 	mic_test_shown(&t, &o);
 	CHECK(o.audio == MIC_TEST_REPLY_OK && o.link_ms == 120);
 	// The link open before the key-up, no answer to the microphone path; another command takes the reply
-	mic_test_key(&t, 9000);
+	mic_test_key(&t, 9000, true);
 	mic_test_headset(&t, 2, 0x12);
 	SENT("AT+MICEN=1", 9010);
 	SENT("AT+VER?", 9300);
@@ -66,10 +67,26 @@ static void test_log(void)
 	// Never reported open
 	mic_test_unkey(&t);
 	mic_test_heard(&t, "+AUDIO:0", 9500);
-	mic_test_key(&t, 12000);
+	mic_test_key(&t, 12000, true);
 	mic_test_headset(&t, 1, 0x18);
 	mic_test_shown(&t, &o);
 	CHECK(o.path == 1 && o.link_ms == MIC_TEST_LINK_NEVER);
+	// Transmissions no PTT started (a beacon, DMR data), with the headset routed: nothing of the record changes
+	mic_test_word(&t, 1);
+	SENT("AT+MICEN=1", 12010);
+	mic_test_heard(&t, "OK", 12020);
+	mic_test_unkey(&t);
+	mic_test_key(&t, 20000, false);
+	mic_test_headset(&t, 3, 0x1B);
+	mic_test_word(&t, 2);
+	SENT("AT+AUDIO=1", 20010);
+	mic_test_heard(&t, "OK", 20020);
+	mic_test_heard(&t, "+AUDIO:1", 20030);
+	SENT("AT+MICEN=1", 20040);
+	mic_test_heard(&t, "ERR", 20050);
+	mic_test_shown(&t, &o);
+	CHECK(o.path == 1 && o.lines == 0x18 && o.fm_word == 1);
+	CHECK(o.audio == MIC_TEST_REPLY_ERR && o.micen == MIC_TEST_REPLY_OK && o.link_ms == MIC_TEST_LINK_NEVER);
 }
 
 int main(void)

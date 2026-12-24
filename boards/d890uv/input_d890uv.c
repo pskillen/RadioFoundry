@@ -123,6 +123,15 @@ uint32_t d890uv_key_raw(void)
 	return key_raw;
 }
 
+#if CONFIG_BT_MIC_TEST
+static volatile bool ptt_held;	// TEST ONLY: the mic test log records only overs a PTT started
+
+bool d890uv_ptt_held(void)
+{
+	return ptt_held;
+}
+#endif
+
 static uint32_t scan(void)
 {
 	uint32_t m = matrix_scan();
@@ -140,6 +149,9 @@ static uint32_t scan(void)
 	}
 #if CONFIG_BT
 	m |= d890uv_bt_scan();	// a linked PTT button, headset or speaker microphone
+#endif
+#if CONFIG_BT_MIC_TEST
+	ptt_held = (m & (1u << KEY_PTT)) != 0u;
 #endif
 	return m;
 }

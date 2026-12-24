@@ -9,7 +9,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define MIC_TEST_PATHS		3u	// the analog switch's lines for the headset's microphone: A, B, C
+#define MIC_TEST_PATHS		4u	// the analog switch's lines for the headset's microphone: A, B, C, D
 
 enum { MIC_TEST_REPLY_NONE, MIC_TEST_REPLY_OK, MIC_TEST_REPLY_ERR };
 #define MIC_TEST_LINK_BEFORE	(-1)	// the audio link was reported open before the key-up
@@ -17,7 +17,7 @@ enum { MIC_TEST_REPLY_NONE, MIC_TEST_REPLY_OK, MIC_TEST_REPLY_ERR };
 
 typedef struct {
 	bool headset;		// the headset's microphone was routed (false: no such over yet)
-	uint8_t path, lines;	// the choice (0..2) and the switch's lines it gave
+	uint8_t path, lines;	// the choice (0..3) and the switch's lines it gave
 	uint8_t fm_word;	// FM voice: 1 old, 2 new; 0 another mode
 	uint8_t audio, micen;	// MIC_TEST_REPLY_* to AT+AUDIO=1 and AT+MICEN=1
 	int32_t link_ms;	// the link reported open, ms after the key-up, or MIC_TEST_LINK_*
