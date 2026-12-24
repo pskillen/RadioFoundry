@@ -13,6 +13,9 @@
 #include "fmt.h"
 #include "i18n.h"
 #include "bt/bt.h"
+#if CONFIG_BT_MIC_TEST
+#include "hal_mic_test.h"
+#endif
 
 #define BT_LIST_MAX	16u	// rows a device list shows: more than any module finds or the paired list keeps
 
@@ -24,6 +27,9 @@ enum {
 #endif
 #if CONFIG_BT_HOSTLINK
 	R_HOST,
+#endif
+#if CONFIG_BT_MIC_TEST
+	R_MIC_PATH, R_FM_TX, R_MIC_LOG,	// TEST ONLY, not translated
 #endif
 	R_COUNT
 };
@@ -176,8 +182,21 @@ static void bt_item(uint16_t i, ui_item_t *it)
 	hal_bt_status_t st;
 	sbuf_t b;
 	bt_status(&st);
-	str_copy(it->label, sizeof it->label, tr(labels[i]));
 	sb_init(&b, it->value, sizeof it->value);
+#if CONFIG_BT_MIC_TEST
+	if (i >= R_MIC_PATH) {
+		str_copy(it->label, sizeof it->label, i == R_MIC_PATH ? "Mic path (test)" :
+			 i == R_FM_TX ? "FM TX (test)" : "Mic test log");
+		if (i == R_MIC_PATH)
+			sb_chr(&b, (char)('A' + hal_mic_test_path()));
+		else if (i == R_FM_TX)
+			sb_str(&b, hal_mic_test_fm_new() ? "New" : "Old");
+		if (why_not(i) != NULL)
+			it->flags |= UI_ITEM_DIM;
+		return;
+	}
+#endif
+	str_copy(it->label, sizeof it->label, tr(labels[i]));
 	switch (i) {
 	case R_ON: on_off(&b, bt_on()); break;
 	case R_PAIRED: sb_u32(&b, list_count(bt_paired), 1); break;
@@ -271,6 +290,11 @@ static void bt_select(uint16_t i, bool hold)
 	bt_status(&st);
 	switch (i) {
 	case R_ON: set(UI_SET_BLUETOOTH, !bt_on()); break;
+#if CONFIG_BT_MIC_TEST
+	case R_MIC_PATH: hal_mic_test_set_path((uint8_t)((hal_mic_test_path() + 1u) % MIC_TEST_PATHS)); break;
+	case R_FM_TX: hal_mic_test_set_fm_new(!hal_mic_test_fm_new()); break;
+	case R_MIC_LOG: ui_push(SCR_BT_MIC_LOG, 0); break;
+#endif
 	case R_PAIR:
 		if (bt_scan(false))
 			ui_push(SCR_BT_FOUND, 0);
@@ -619,6 +643,64 @@ const ui_scr_def_t ui_bt_ask_screen = {
 	.hint = TRN(BT_HINT_OK_CHOOSE_BACK_NO, "OK choose  Back no"),
 	.count = ask_count, .item = ask_item, .select = ask_select, .body = ask_body, .key = ask_key,
 };
+
+#if CONFIG_BT_MIC_TEST
+// ======================= TEST ONLY: the last headset over, to be photographed =======================
+
+enum { L_PATH, L_AUDIO, L_MICEN, L_LINK, L_LEVEL, L_FM, L_COUNT };
+
+static uint16_t log_count(void) { return L_COUNT; }
+
+static void log_item(uint16_t i, ui_item_t *it)
+{
+	static const char *const labels[L_COUNT] = { "Path, lines", "AT+AUDIO=1", "AT+MICEN=1", "Link open", "Mic level", "FM TX" };
+	static const char *const replies[] = { "none", "OK", "ERR" };
+	mic_test_over_t o;
+	sbuf_t b;
+	hal_mic_test_last(&o);
+	str_copy(it->label, sizeof it->label, labels[i]);
+	sb_init(&b, it->value, sizeof it->value);
+	if (!o.headset) {
+		sb_str(&b, i == L_PATH ? "no over yet" : "-");
+		return;
+	}
+	switch (i) {
+	case L_PATH:
+		sb_chr(&b, (char)('A' + o.path));
+		sb_str(&b, " 0x");
+		sb_hex(&b, o.lines, 2);
+		break;
+	case L_AUDIO: sb_str(&b, replies[o.audio]); break;
+	case L_MICEN: sb_str(&b, replies[o.micen]); break;
+	case L_LINK:
+		if (o.link_ms == MIC_TEST_LINK_BEFORE) {
+			sb_str(&b, "before PTT");
+		} else if (o.link_ms == MIC_TEST_LINK_NEVER) {
+			sb_str(&b, "not said");
+		} else {
+			sb_u32(&b, (uint32_t)o.link_ms, 1);
+			sb_str(&b, " ms");
+		}
+		break;
+	case L_FM: sb_str(&b, o.fm_word == 2u ? "New" : o.fm_word == 1u ? "Old" : "-"); break;
+	default: sb_str(&b, "n/a"); break;	// no cheap reading of the baseband's microphone in transmit
+	}
+}
+
+static void log_select(uint16_t i, bool hold)
+{
+	(void)i;
+	(void)hold;
+}
+
+static const char *log_title(void) { return "Mic test log"; }
+
+const ui_scr_def_t ui_bt_mic_log_screen = {
+	.name = "bluetooth-mic-log", .flags = SF_LIST, .prefix = TR_NONE,
+	.hint = TRN(HINT_OK_CHOOSE_BACK, "OK choose  Back"),
+	.count = log_count, .item = log_item, .select = log_select, .title = log_title,
+};
+#endif
 
 // About once a second, after bt_tick: the question up while core/bt waits for the answer, down when the device left
 bool ui_bt_tick(void)

@@ -65,6 +65,9 @@
 #endif
 
 #include "mux_lines.h"
+#if CONFIG_BT_MIC_TEST
+#include "mic_test.h"
+#endif
 
 #define N_OF(t)		(sizeof(t) / sizeof((t)[0]))
 #define MHZ_300		300000000u
@@ -525,12 +528,26 @@ static volatile uint8_t bt_path;	// BT_ROUTE_*, 0 none
 static volatile bool bt_local;
 static uint8_t mux_now = MUX_DEFAULT;
 
+#if CONFIG_BT_MIC_TEST
+// TEST ONLY (hal_mic_test.h): RAM only, and the record is under the same lock as the switch's lines
+static volatile uint8_t mic_path;
+static volatile bool mic_fm_new;
+static mic_test_t mic_test;
+#endif
+
 // The lines of mux_now with the route as it is. Whole, so a change of route between two tasks' writes leaves none of
 // the other's
 static void mux_write(void)
 {
 	uint32_t lock = d890uv_rf_lock();
+#if CONFIG_BT_MIC_TEST
+	uint8_t v = d890uv_mux_lines(mux_now, bt_path, mic_test_lines[mic_path]);
+	if (mux_now == MUX_DMR_TX && bt_path == BT_ROUTE_TX) {
+		mic_test_headset(&mic_test, mic_path, v);
+	}
+#else
 	uint8_t v = d890uv_mux_lines(mux_now, bt_path, MUX_BT_MIC);
+#endif
 	mcu_pin_write(PIN_MUX_A1, (v & MUX_LINE_PA1) != 0);
 	mcu_pin_write(PIN_MUX_E0, (v & 0x08u) != 0);
 	mcu_pin_write(PIN_MUX_D2, (v & 0x04u) != 0);
@@ -541,9 +558,64 @@ static void mux_write(void)
 
 static void mux_set(uint8_t state)
 {
+#if CONFIG_BT_MIC_TEST
+	// A key-up is voice transmit from receive or idle: back from a tone passage is the same over
+	uint32_t lock = d890uv_rf_lock();
+	if (state == MUX_DMR_TX && mux_now != MUX_DMR_TX && mux_now != MUX_TX_TAP) {
+		mic_test_key(&mic_test, hal_millis());
+	} else if (state != MUX_DMR_TX && state != MUX_TX_TAP) {
+		mic_test_unkey(&mic_test);
+	}
+	d890uv_rf_unlock(lock);
+#endif
 	mux_now = state;
 	mux_write();
 }
+
+#if CONFIG_BT_MIC_TEST
+uint8_t hal_mic_test_path(void)
+{
+	return mic_path;
+}
+
+void hal_mic_test_set_path(uint8_t path)
+{
+	mic_path = path < MIC_TEST_PATHS ? path : 0u;
+	mux_write();	// at once, an over running included
+}
+
+bool hal_mic_test_fm_new(void)
+{
+	return mic_fm_new;
+}
+
+void hal_mic_test_set_fm_new(bool on)
+{
+	mic_fm_new = on;	// taken at the next key-up (tx())
+}
+
+void hal_mic_test_last(mic_test_over_t *out)
+{
+	uint32_t lock = d890uv_rf_lock();
+	mic_test_shown(&mic_test, out);
+	d890uv_rf_unlock(lock);
+}
+
+// The lines to and from the Bluetooth module (bt_d890uv.c)
+void d890uv_mic_test_sent(const char *s, uint16_t n)
+{
+	uint32_t lock = d890uv_rf_lock();
+	mic_test_sent(&mic_test, s, n, hal_millis());
+	d890uv_rf_unlock(lock);
+}
+
+void d890uv_mic_test_heard(const char *s)
+{
+	uint32_t lock = d890uv_rf_lock();
+	mic_test_heard(&mic_test, s, hal_millis());
+	d890uv_rf_unlock(lock);
+}
+#endif
 
 // ---- The speaker level device (7-bit 0x2E on the I2C pins): one byte at register 0, 0 = silent ----
 
@@ -1340,7 +1412,16 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 
 	air_drive = (uint16_t)((air_drive & 0xFF00u) | (fine > 0xFFu ? 0xFFu : fine));
 	wx4818n_tx_drive(c, air && drive != 0 ? air_drive : drive, lvl);
-	rfbus_write(c->bus, 0x19, R19_TX);
+#if CONFIG_BT_MIC_TEST
+	// TEST ONLY: FM voice's word by the bench's choice; every other mode keeps R19_TX
+	if (mode == RADIO_MODE_FM) {
+		mic_test.cur.fm_word = mic_fm_new ? 2u : 1u;
+		rfbus_write(c->bus, 0x19, mic_fm_new ? MIC_TEST_R19_NEW : MIC_TEST_R19_OLD);
+	} else
+#endif
+	{
+		rfbus_write(c->bus, 0x19, R19_TX);
+	}
 	rfbus_write(c->bus, WX4818N_REG_OUT, r5c(hz));
 	tx_wide = wide && !air;
 	tx_dcs = tone == WX4818N_TONE_DCS || tone == WX4818N_TONE_DCS_INV;

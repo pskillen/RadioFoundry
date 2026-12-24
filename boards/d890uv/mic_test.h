@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The RadioFoundry Authors
+// TEST ONLY (CONFIG_BT_MIC_TEST): the bench's choices and the record of the last headset over (hal_mic_test.h), from
+// the switch's writes and the lines to and from the Bluetooth module. Pure, for the host test
+#ifndef D890UV_MIC_TEST_H
+#define D890UV_MIC_TEST_H
+
+#include <string.h>
+#include "hal_mic_test.h"
+
+// The headset microphone's lines (mux_lines.h: PA1, PE0, PD2, PD1, PD0) by choice. None is proven to carry it
+static const uint8_t mic_test_lines[MIC_TEST_PATHS] = {
+	0x1A,	// A: PA1, PE0, PD1: the radio's microphone off, the modulation still in
+	0x18,	// B: PA1, PE0: PD1 low too (no DMR voice was decoded with PE0 alone, so this may send silence)
+	0x12,	// C: PA1, PD1: the radio's microphone left connected, as 7bd460846 did
+};
+
+// FM voice's 0x19 on chip 0: the old word, and one without bit 2 and bit 5. Which is right is not measured here
+#define MIC_TEST_R19_OLD	0x03A5u
+#define MIC_TEST_R19_NEW	0x0381u
+
+#define MIC_TEST_REPLY_MS	2000u
+
+typedef struct {
+	mic_test_over_t cur, last;
+	bool keyed, link;
+	uint8_t pending;		// the line awaiting its reply: 1 AT+AUDIO=1, 2 AT+MICEN=1, 0 none
+	uint8_t audio;			// the latest reply to AT+AUDIO=1: the link may be open long before an over
+	uint32_t key_ms, sent_ms;
+} mic_test_t;
+
+// The switch went to voice transmit from receive or idle
+static inline void mic_test_key(mic_test_t *t, uint32_t now)
+{
+	if (t->cur.headset) {
+		t->last = t->cur;
+	}
+	memset(&t->cur, 0, sizeof(t->cur));
+	t->cur.audio = t->audio;
+	t->cur.link_ms = t->link ? MIC_TEST_LINK_BEFORE : MIC_TEST_LINK_NEVER;
+	t->keyed = true;
+	t->key_ms = now;
+}
+
+static inline void mic_test_unkey(mic_test_t *t)
+{
+	t->keyed = false;
+}
+
+// Voice transmit with the headset's microphone routed: these lines went out
+static inline void mic_test_headset(mic_test_t *t, uint8_t path, uint8_t lines)
+{
+	if (t->keyed) {
+		t->cur.headset = true;
+		t->cur.path = path;
+		t->cur.lines = lines;
+	}
+}
+
+static inline bool mic_test_is(const char *s, uint16_t n, const char *what)
+{
+	size_t k = strlen(what);
+	return n >= k && memcmp(s, what, k) == 0;
+}
+
+// A command sent to the module (another's reply would come first: nothing is awaited any more)
+static inline void mic_test_sent(mic_test_t *t, const char *s, uint16_t n, uint32_t now)
+{
+	if (!mic_test_is(s, n, "AT+")) {
+		return;
+	}
+	t->pending = 0;
+	if (mic_test_is(s, n, "AT+AUDIO=1")) {
+		t->pending = 1;
+		t->audio = MIC_TEST_REPLY_NONE;
+		if (t->keyed) {
+			t->cur.audio = MIC_TEST_REPLY_NONE;
+		}
+	} else if (mic_test_is(s, n, "AT+MICEN=1")) {
+		t->pending = 2;
+		t->cur.micen = MIC_TEST_REPLY_NONE;
+	}
+	t->sent_ms = now;
+}
+
+// A line from the module, without its end
+static inline void mic_test_heard(mic_test_t *t, const char *s, uint32_t now)
+{
+	uint8_t reply = strcmp(s, "OK") == 0 ? MIC_TEST_REPLY_OK :
+			strcmp(s, "ERR") == 0 || strncmp(s, "+ERROR", 6) == 0 ? MIC_TEST_REPLY_ERR : MIC_TEST_REPLY_NONE;
+	if (reply != MIC_TEST_REPLY_NONE) {
+		if (t->pending != 0u && now - t->sent_ms < MIC_TEST_REPLY_MS) {
+			if (t->pending == 2u) {
+				t->cur.micen = reply;	// sent only while transmitting: this over's
+			} else {
+				t->audio = reply;
+				if (t->keyed) {
+					t->cur.audio = reply;
+				}
+			}
+		}
+		t->pending = 0;
+	} else if (strncmp(s, "+AUDIO", 6) == 0 && strlen(s) > 7u) {
+		t->link = s[7] == '1';
+		if (t->link && t->keyed && t->cur.link_ms == MIC_TEST_LINK_NEVER) {
+			t->cur.link_ms = (int32_t)(now - t->key_ms);
+		}
+	}
+}
+
+// The last over from the headset, the running one once its microphone is routed
+static inline void mic_test_shown(const mic_test_t *t, mic_test_over_t *out)
+{
+	*out = t->cur.headset ? t->cur : t->last;
+}
+
+#endif

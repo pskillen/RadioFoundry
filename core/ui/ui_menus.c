@@ -92,6 +92,9 @@ extern const ui_scr_def_t ui_rooms_screen, ui_room_list_screen;	// ui_rooms.c
 #if UI_BT
 extern const ui_scr_def_t ui_bt_screen, ui_bt_found_screen, ui_bt_paired_screen, ui_bt_device_screen, ui_bt_ask_screen,
 	ui_bt_forget_all_screen;	// ui_bt.c
+#if CONFIG_BT_MIC_TEST
+extern const ui_scr_def_t ui_bt_mic_log_screen;	// ui_bt.c, TEST ONLY
+#endif
 #endif
 
 static void item_num(ui_item_t *it, uint16_t n)
@@ -10347,6 +10350,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_BT] = &ui_bt_screen, [SCR_BT_FOUND] = &ui_bt_found_screen, [SCR_BT_PAIRED] = &ui_bt_paired_screen,
 	[SCR_BT_DEVICE] = &ui_bt_device_screen, [SCR_BT_ASK] = &ui_bt_ask_screen,
 	[SCR_BT_FORGET_ALL] = &ui_bt_forget_all_screen,
+#if CONFIG_BT_MIC_TEST
+	[SCR_BT_MIC_LOG] = &ui_bt_mic_log_screen,
+#endif
 #if !(CONFIG_CHANNEL_LIST && CONFIG_CHANNEL_EDIT)
 	[SCR_TEXT] = &text_screen,
 #endif

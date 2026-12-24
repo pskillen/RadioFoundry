@@ -19,3 +19,11 @@ d890uvMuxTest: $(HERE)d890uvMuxTest.c $(HERE)../mux_lines.h $(BTDEV) $(ROOT)/dri
 
 run-boards:: d890uvMuxTest
 	./d890uvMuxTest
+
+# TEST ONLY: the headset microphone choices and the record of the last headset over (mic_test.h)
+TESTS   += d890uvMicTest
+d890uvMicTest: $(HERE)d890uvMicTest.c $(HERE)../mic_test.h $(HERE)../mux_lines.h $(ROOT)/hal/hal_mic_test.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I$(ROOT)/drivers -I$(dir $<).. -Wshadow -o $@ $<
+
+run-boards:: d890uvMicTest
+	./d890uvMicTest

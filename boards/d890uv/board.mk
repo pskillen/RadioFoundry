@@ -19,6 +19,8 @@ BOARD_NAND_DIRS := drivers/flash/nand_sectors drivers/flash/nand_blocks drivers/
 # The start task's deepest chain (make stack-check, with the port's 212 and the 128 margin: 2,644 bytes + 340 with DMR,
 # M17 and dPMR) needs more than the default 640 words, and the radio task's 2,956 more than its DMR default of 776
 # words.
+# TEST ONLY, not for release: the headset microphone's bench choices and record (mic_test.h, Bluetooth settings)
+MCU_DEFS   += -DCONFIG_BT_MIC_TEST=1
 # Bench knobs, e.g. D890UV_DEFS="-DD890UV_TAP_INVERT=0" (tap_d890uv.c)
 D890UV_DEFS ?=
 MCU_DEFS   += $(D890UV_DEFS)

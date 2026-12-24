@@ -200,6 +200,11 @@ uint32_t d890uv_bt_scan(void);
 // radio_d890uv.c)
 uint8_t d890uv_bt_radio_audio(void);
 void d890uv_bt_route(uint8_t path, bool local);
+#if CONFIG_BT_MIC_TEST
+// TEST ONLY: a command sent to the module, and a line from it (radio_d890uv.c, mic_test.h)
+void d890uv_mic_test_sent(const char *s, uint16_t n);
+void d890uv_mic_test_heard(const char *s);
+#endif
 // Its state for the view (view_d890uv.c): "bt=<session state>,<module version>,links,lines,errors,in,out,sent,refused,
 // drops"
 void d890uv_bt_view(char *buf, uint8_t len);

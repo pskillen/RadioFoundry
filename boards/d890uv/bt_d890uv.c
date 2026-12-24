@@ -36,9 +36,30 @@ static void unlock(void)
 	xSemaphoreGive(parser);
 }
 
+#if CONFIG_BT_MIC_TEST
+// TEST ONLY: the module's lines for the record, whole ones that fit (the longer ones are of no interest)
+static void mic_test_lines_in(const uint8_t *p, uint16_t n)
+{
+	static char line[16];
+	static uint8_t len;
+	for (uint16_t i = 0; i < n; i++) {
+		if (p[i] == '\n') {
+			line[len] = '\0';
+			d890uv_mic_test_heard(line);
+			len = 0;
+		} else if (p[i] != '\r' && len < sizeof(line) - 1u) {
+			line[len++] = (char)p[i];
+		}
+	}
+}
+#endif
+
 // The board's text frame, under the link's lock
 static void text_in(const uint8_t *p, uint16_t n)
 {
+#if CONFIG_BT_MIC_TEST
+	mic_test_lines_in(p, n);
+#endif
 	lock();
 	for (uint16_t i = 0; i < n; i++) {
 		bt_dev_byte(p[i]);
@@ -58,7 +79,13 @@ static bool send(const bt_part_t *parts, uint8_t count)
 		p[i].p = parts[i].p;
 		p[i].n = parts[i].n;
 	}
-	return d890uv_optb_send_text(p, count < 3u ? count : 3u);
+	bool sent = d890uv_optb_send_text(p, count < 3u ? count : 3u);
+#if CONFIG_BT_MIC_TEST
+	if (sent && count != 0u) {
+		d890uv_mic_test_sent((const char *)parts[0].p, parts[0].n);
+	}
+#endif
+	return sent;
 }
 
 // Nothing goes to the module before the board is set up
