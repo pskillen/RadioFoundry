@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #define MIC_TEST_PATHS		4u	// the analog switch's lines for the headset's microphone: A, B, C, D
+#define MIC_TEST_MUTES		3u	// the microphone muted at an FM key-up: off (the default), 100 ms, 250 ms
 
 enum { MIC_TEST_REPLY_NONE, MIC_TEST_REPLY_OK, MIC_TEST_REPLY_ERR };
 #define MIC_TEST_LINK_BEFORE	(-1)	// the audio link was reported open before the key-up
@@ -28,6 +29,8 @@ typedef struct {
 
 uint8_t hal_mic_test_path(void);
 void hal_mic_test_set_path(uint8_t path);
+uint8_t hal_mic_test_mute(void);
+void hal_mic_test_set_mute(uint8_t mute);
 void hal_mic_test_last(mic_test_over_t *out);
 
 #endif

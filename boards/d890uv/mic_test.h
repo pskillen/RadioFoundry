@@ -121,6 +121,24 @@ static inline void mic_test_heard(mic_test_t *t, const char *s, uint32_t now)
 	}
 }
 
+// How long the microphone is muted at this key-up, ms (choice 0..MIC_TEST_MUTES - 1); only FM voice from a PTT
+static inline uint32_t mic_test_mute_ms(uint8_t choice, bool fm, bool ptt)
+{
+	static const uint8_t ms[MIC_TEST_MUTES] = { 0, 100, 250 };
+	return fm && ptt && choice < MIC_TEST_MUTES ? ms[choice] : 0u;
+}
+
+// The mute's end: wait, then give the microphone its gain back (unmute: false when the chip didn't take it)
+static inline void mic_test_unmute(uint32_t ms, void (*delay)(uint32_t ms), bool (*unmute)(void))
+{
+	if (ms == 0u) {
+		return;
+	}
+	delay(ms);
+	for (unsigned i = 0; i < 3u && !unmute(); i++) {
+	}
+}
+
 // The last PTT over, the running one included
 static inline void mic_test_shown(const mic_test_t *t, mic_test_over_t *out)
 {

@@ -147,6 +147,22 @@ void d890uv_modem_mic_gain(int8_t db)
 static const uint8_t fm_pmode = 0x80;
 static const uint8_t fm_zero[3] = { 0, 0, 0 }, fm_work_tx[3] = { 0x02, 0x00, 0x00 };
 
+#if CONFIG_BT_MIC_TEST
+#define MIC_GAIN_MUTE	0x2Eu	// CODEC_MIC_GAIN's mute code
+static bool fm_muted;		// this key-up's (the radio task)
+
+void d890uv_modem_fm_mute(bool on)
+{
+	fm_muted = on;
+}
+
+bool d890uv_modem_fm_unmute(void)
+{
+	uint8_t g = mic_code(MIC_GAIN_FM);
+	return sct_board_field_io(SCT_TYPE_CODEC, CODEC_MIC_GAIN, &g, 1, false, NULL, 0) == 0;
+}
+#endif
+
 // Call from a task (the fields wait for the chip's answers)
 bool d890uv_modem_fm_tx(bool on)
 {
@@ -160,6 +176,11 @@ bool d890uv_modem_fm_tx(bool on)
 		return sct_board_field_io(SCT_TYPE_CODEC, CODEC_MIC_GAIN, &g, 1, false, NULL, 0) == 0 && ok;
 	}
 	uint8_t g = mic_code(MIC_GAIN_FM);
+#if CONFIG_BT_MIC_TEST
+	if (fm_muted) {
+		g = MIC_GAIN_MUTE;
+	}
+#endif
 	const struct {
 		uint8_t type, id, n;
 		const uint8_t *d;

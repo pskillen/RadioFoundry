@@ -29,7 +29,7 @@ enum {
 	R_HOST,
 #endif
 #if CONFIG_BT_MIC_TEST
-	R_MIC_PATH, R_MIC_LOG,	// TEST ONLY, not translated
+	R_MIC_PATH, R_MIC_MUTE, R_MIC_LOG,	// TEST ONLY, not translated
 #endif
 	R_COUNT
 };
@@ -185,9 +185,13 @@ static void bt_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->value, sizeof it->value);
 #if CONFIG_BT_MIC_TEST
 	if (i >= R_MIC_PATH) {
-		str_copy(it->label, sizeof it->label, i == R_MIC_PATH ? "Mic path (test)" : "Mic test log");
+		static const char *const mutes[MIC_TEST_MUTES] = { "Off", "100 ms", "250 ms" };
+		str_copy(it->label, sizeof it->label, i == R_MIC_PATH ? "Mic path (test)" :
+			 i == R_MIC_MUTE ? "Key-up mute (test)" : "Mic test log");
 		if (i == R_MIC_PATH)
 			sb_chr(&b, (char)('A' + hal_mic_test_path()));
+		else if (i == R_MIC_MUTE)
+			sb_str(&b, mutes[hal_mic_test_mute()]);
 		if (why_not(i) != NULL)
 			it->flags |= UI_ITEM_DIM;
 		return;
@@ -289,6 +293,7 @@ static void bt_select(uint16_t i, bool hold)
 	case R_ON: set(UI_SET_BLUETOOTH, !bt_on()); break;
 #if CONFIG_BT_MIC_TEST
 	case R_MIC_PATH: hal_mic_test_set_path((uint8_t)((hal_mic_test_path() + 1u) % MIC_TEST_PATHS)); break;
+	case R_MIC_MUTE: hal_mic_test_set_mute((uint8_t)((hal_mic_test_mute() + 1u) % MIC_TEST_MUTES)); break;
 	case R_MIC_LOG: ui_push(SCR_BT_MIC_LOG, 0); break;
 #endif
 	case R_PAIR:

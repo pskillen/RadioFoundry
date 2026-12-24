@@ -533,6 +533,7 @@ static uint8_t mux_now = MUX_DEFAULT;
 // TEST ONLY (hal_mic_test.h): RAM only, and the record is under the same lock as the switch's lines
 static volatile uint8_t mic_path;
 static mic_test_t mic_test;
+static volatile uint8_t mic_mute;	// MIC_TEST_MUTES' choice
 #endif
 
 // The lines of mux_now with the route as it is. Whole, so a change of route between two tasks' writes leaves none of
@@ -582,6 +583,16 @@ void hal_mic_test_set_path(uint8_t path)
 {
 	mic_path = path < MIC_TEST_PATHS ? path : 0u;
 	mux_write();	// at once, an over running included
+}
+
+uint8_t hal_mic_test_mute(void)
+{
+	return mic_mute;
+}
+
+void hal_mic_test_set_mute(uint8_t mute)
+{
+	mic_mute = mute < MIC_TEST_MUTES ? mute : 0u;
 }
 
 void hal_mic_test_last(mic_test_over_t *out)
@@ -1402,6 +1413,12 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 	air_drive = (uint16_t)((air_drive & 0xFF00u) | (fine > 0xFFu ? 0xFFu : fine));
 	wx4818n_tx_drive(c, air && drive != 0 ? air_drive : drive, lvl);
 	rfbus_write(c->bus, 0x19, d890uv_r19_tx(mode == RADIO_MODE_FM));
+#if CONFIG_BT_MIC_TEST && CONFIG_DMR
+	// TEST ONLY: against a noise at the key-up, FM voice's microphone starts muted (the carrier and tone don't)
+	uint32_t mute_ms = mic_test_mute_ms(mic_mute, mode == RADIO_MODE_FM, d890uv_ptt_held());
+
+	d890uv_modem_fm_mute(mute_ms != 0u);
+#endif
 	rfbus_write(c->bus, WX4818N_REG_OUT, r5c(hz));
 	tx_wide = wide && !air;
 	tx_dcs = tone == WX4818N_TONE_DCS || tone == WX4818N_TONE_DCS_INV;
@@ -1429,6 +1446,10 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 #endif
 	}
 	keyed = true;
+#if CONFIG_BT_MIC_TEST && CONFIG_DMR
+	// After keyed, so a headset is routed meanwhile. This task holds the over's end back until the gain is restored
+	mic_test_unmute(mute_ms, hal_delay_ms, d890uv_modem_fm_unmute);
+#endif
 	return true;
 }
 

@@ -160,6 +160,11 @@ bool d890uv_modem_booting(void);		// board_t.boot_busy
 void d890uv_modem_carrier(bool carrier);
 // FM voice transmit: the microphone through the baseband's codec into chip 0's modulator (on), or back to DMR
 bool d890uv_modem_fm_tx(bool on);
+#if CONFIG_BT_MIC_TEST
+// TEST ONLY: the next d890uv_modem_fm_tx(true) starts with the microphone's gain muted; unmute gives it FM's gain
+void d890uv_modem_fm_mute(bool on);
+bool d890uv_modem_fm_unmute(void);
+#endif
 #if CONFIG_AIR
 bool d890uv_modem_air_tx(bool on);
 #endif

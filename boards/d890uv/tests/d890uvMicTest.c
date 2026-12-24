@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // TEST ONLY: each headset microphone choice's lines in voice transmit and nowhere else, and the record of the last
-// headset over (mic_test.h)
+// PTT over, and the key-up mute (mic_test.h)
 #include <stdio.h>
 #include "mux_lines.h"
 #include "mic_test.h"
@@ -87,8 +87,39 @@ static void test_log(void)
 	CHECK(o.link_ms == MIC_TEST_LINK_NEVER);
 }
 
+static uint32_t waited;
+static int unmutes, unmute_fails;
+
+static void fake_delay(uint32_t ms)
+{
+	waited += ms;
+}
+
+static bool fake_unmute(void)
+{
+	unmutes++;
+	return unmutes > unmute_fails;
+}
+
+static void test_mute(void)
+{
+	CHECK(mic_test_mute_ms(0, true, true) == 0 && mic_test_mute_ms(1, true, true) == 100);
+	CHECK(mic_test_mute_ms(2, true, true) == 250 && mic_test_mute_ms(3, true, true) == 0);
+	CHECK(mic_test_mute_ms(2, false, true) == 0 && mic_test_mute_ms(2, true, false) == 0);
+	mic_test_unmute(0, fake_delay, fake_unmute);
+	CHECK(waited == 0 && unmutes == 0);
+	mic_test_unmute(100, fake_delay, fake_unmute);
+	CHECK(waited == 100 && unmutes == 1);
+	// The chip busy: tried again
+	unmutes = 0;
+	unmute_fails = 2;
+	mic_test_unmute(250, fake_delay, fake_unmute);
+	CHECK(waited == 350 && unmutes == 3);
+}
+
 int main(void)
 {
+	test_mute();
 	test_paths();
 	test_log();
 	if (failures != 0) {
