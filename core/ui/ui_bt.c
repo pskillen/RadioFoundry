@@ -648,7 +648,7 @@ const ui_scr_def_t ui_bt_ask_screen = {
 #if CONFIG_BT_MIC_TEST
 // ======================= TEST ONLY: the last PTT over, to be photographed =======================
 
-enum { L_KIND, L_SETTING, L_ROUTE, L_PATH, L_AUDIO, L_MICEN, L_LINK, L_COUNT };
+enum { L_KIND, L_SAID, L_SETTING, L_ROUTE, L_PATH, L_REPLIES, L_LINK, L_COUNT };
 
 static uint16_t log_count(void) { return L_COUNT; }
 
@@ -671,16 +671,24 @@ static void log_ms(sbuf_t *b, int32_t ms)
 
 static void log_item(uint16_t i, ui_item_t *it)
 {
-	static const char *const labels[L_COUNT] = { "Device", "Mic setting", "Route", "Path, lines", "AT+AUDIO=1",
-						     "AT+MICEN=1", "Link open" };
+	static const char *const labels[L_COUNT] = { "Device", "Link said", "Mic setting", "Route", "Path, lines",
+						     "AUDIO, MICEN", "Link open" };
 	static const char *const replies[] = { "none", "OK", "ERR" };
-	mic_test_over_t o;
+	static mic_test_over_t o;	// off the UI stack
 	sbuf_t b;
 	hal_mic_test_last(&o);
 	str_copy(it->label, sizeof it->label, labels[i]);
 	sb_init(&b, it->value, sizeof it->value);
 	if (i == L_KIND) {
 		sb_str(&b, log_kind());
+		return;
+	}
+	if (i == L_SAID) {
+		sb_str(&b, o.word[0] != '\0' ? o.word : "-");
+		if (o.cod[0] != '\0') {
+			sb_chr(&b, ' ');
+			sb_str(&b, o.cod);
+		}
 		return;
 	}
 	if (i == L_SETTING) {
@@ -708,8 +716,11 @@ static void log_item(uint16_t i, ui_item_t *it)
 		sb_str(&b, " 0x");
 		sb_hex(&b, o.lines, 2);
 		break;
-	case L_AUDIO: sb_str(&b, replies[o.audio]); break;
-	case L_MICEN: sb_str(&b, replies[o.micen]); break;
+	case L_REPLIES:
+		sb_str(&b, replies[o.audio]);
+		sb_str(&b, ", ");
+		sb_str(&b, replies[o.micen]);
+		break;
 	default:
 		if (o.link_ms == MIC_TEST_LINK_BEFORE) {
 			sb_str(&b, "before PTT");

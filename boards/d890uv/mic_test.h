@@ -17,6 +17,7 @@ static const uint8_t mic_test_lines[MIC_TEST_PATHS] = {
 };
 
 #define MIC_TEST_REPLY_MS	2000u
+#define MIC_TEST_SCANS		8u
 
 typedef struct {
 	mic_test_over_t cur;
@@ -24,6 +25,9 @@ typedef struct {
 	uint8_t pending;		// the line awaiting its reply: 1 AT+AUDIO=1, 2 AT+MICEN=1, 0 none
 	uint8_t audio;			// the latest reply to AT+AUDIO=1: the link may be open long before an over
 	uint32_t key_ms, sent_ms;
+	char word[9], cod[7];		// mic_test_over_t's
+	char scan_addr[MIC_TEST_SCANS][12], scan_cod[MIC_TEST_SCANS][7];
+	uint8_t scan_next;
 } mic_test_t;
 
 // The switch went to voice transmit from receive or idle; ptt: a PTT is held. A transmission the radio makes on its
@@ -96,12 +100,50 @@ static inline void mic_test_sent(mic_test_t *t, const char *s, uint16_t n, uint3
 	t->sent_ms = now;
 }
 
+// "+SCAN:<address>,<class>,..." : the class, for when the address links
+static inline void mic_test_scan(mic_test_t *t, const char *s)
+{
+	if (strlen(s) < 19u || s[12] != ',') {
+		return;
+	}
+	unsigned i = 0;
+	while (i < MIC_TEST_SCANS && memcmp(t->scan_addr[i], s, 12) != 0) {
+		i++;
+	}
+	if (i == MIC_TEST_SCANS) {
+		i = t->scan_next;
+		t->scan_next = (uint8_t)((t->scan_next + 1u) % MIC_TEST_SCANS);
+		memcpy(t->scan_addr[i], s, 12);
+	}
+	memcpy(t->scan_cod[i], s + 13, 6);
+}
+
+// "+CONN=<address>,<profile word or name>": an audio device's (not a PTT button's or a data link's)
+static inline void mic_test_link(mic_test_t *t, const char *s)
+{
+	if (strlen(s) < 13u || s[12] != ',' || memcmp(s, "000000000000", 12) == 0 || strncmp(s + 13, "PTT", 3) == 0 ||
+	    strncmp(s + 13, "HOST", 4) == 0 || strncmp(s + 13, "SPP", 3) == 0) {
+		return;
+	}
+	strncpy(t->word, s + 13, sizeof(t->word) - 1u);
+	memset(t->cod, 0, sizeof(t->cod));
+	for (unsigned i = 0; i < MIC_TEST_SCANS; i++) {
+		if (memcmp(t->scan_addr[i], s, 12) == 0) {
+			memcpy(t->cod, t->scan_cod[i], sizeof(t->cod));
+		}
+	}
+}
+
 // A line from the module, without its end
 static inline void mic_test_heard(mic_test_t *t, const char *s, uint32_t now)
 {
 	uint8_t reply = strcmp(s, "OK") == 0 ? MIC_TEST_REPLY_OK :
 			strcmp(s, "ERR") == 0 || strncmp(s, "+ERROR", 6) == 0 ? MIC_TEST_REPLY_ERR : MIC_TEST_REPLY_NONE;
-	if (reply != MIC_TEST_REPLY_NONE) {
+	if (strncmp(s, "+SCAN", 5) == 0 && s[5] != '\0') {
+		mic_test_scan(t, s + 6);
+	} else if (strncmp(s, "+CONN", 5) == 0 && s[5] != '\0') {
+		mic_test_link(t, s + 6);
+	} else if (reply != MIC_TEST_REPLY_NONE) {
 		if (t->pending != 0u && now - t->sent_ms < MIC_TEST_REPLY_MS) {
 			if (t->pending == 2u) {
 				t->cur.micen = reply;	// sent during the recorded over
@@ -143,6 +185,8 @@ static inline void mic_test_unmute(uint32_t ms, void (*delay)(uint32_t ms), bool
 static inline void mic_test_shown(const mic_test_t *t, mic_test_over_t *out)
 {
 	*out = t->cur;
+	memcpy(out->word, t->word, sizeof(out->word));
+	memcpy(out->cod, t->cod, sizeof(out->cod));
 }
 
 #endif

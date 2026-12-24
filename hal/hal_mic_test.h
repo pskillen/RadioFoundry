@@ -25,6 +25,9 @@ typedef struct {
 	int32_t link_ms;	// the link reported open, ms after the key-up, or MIC_TEST_LINK_*
 	int32_t route_on_ms;	// the headset's microphone routed, ms after the key-up; NONE: the radio's all along
 	int32_t route_off_ms;	// ... and no longer, the over still running; NONE: to the end
+	// The last audio link the module reported, over or none: its profile word or name (cut), empty none yet, and the
+	// class of device a scan gave that address, empty none
+	char word[9], cod[7];
 } mic_test_over_t;
 
 uint8_t hal_mic_test_path(void);

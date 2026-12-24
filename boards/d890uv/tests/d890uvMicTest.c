@@ -117,8 +117,34 @@ static void test_mute(void)
 	CHECK(waited == 350 && unmutes == 3);
 }
 
+// What the link said, and the class a scan gave its address
+static void test_said(void)
+{
+	mic_test_t t;
+	mic_test_over_t o;
+	memset(&t, 0, sizeof(t));
+	mic_test_heard(&t, "+CONN=0123456789AB,HF", 0);
+	mic_test_shown(&t, &o);
+	CHECK(strcmp(o.word, "HF") == 0 && o.cod[0] == '\0');
+	mic_test_heard(&t, "+SCAN:0123456789AB,240418,-50,A headset", 0);
+	for (char c = '1'; c <= '4'; c++) {
+		char s[] = "+SCAN:00000000000x,200404,-60,";
+		s[17] = c;
+		mic_test_heard(&t, s, 0);
+	}
+	mic_test_heard(&t, "+CONN:0123456789AB,OpenRun by Shokz", 0);
+	// A button, a host and the query's "no link" answer are not the audio device
+	mic_test_heard(&t, "+CONN=CCCCCCCCCCCC,PTT", 0);
+	mic_test_heard(&t, "+CONN=CCCCCCCCCCCC,SPP", 0);
+	mic_test_heard(&t, "+CONN=000000000000,AG", 0);
+	mic_test_key(&t, 100, true);
+	mic_test_shown(&t, &o);
+	CHECK(strcmp(o.word, "OpenRun ") == 0 && strcmp(o.cod, "240418") == 0 && o.over);
+}
+
 int main(void)
 {
+	test_said();
 	test_mute();
 	test_paths();
 	test_log();

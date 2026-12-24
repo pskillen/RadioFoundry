@@ -40,7 +40,7 @@ static void unlock(void)
 // TEST ONLY: the module's lines for the record, whole ones that fit (the longer ones are of no interest)
 static void mic_test_lines_in(const uint8_t *p, uint16_t n)
 {
-	static char line[16];
+	static char line[40];		// a link's word and a scan's class are past 16
 	static uint8_t len;
 	for (uint16_t i = 0; i < n; i++) {
 		if (p[i] == '\n') {
