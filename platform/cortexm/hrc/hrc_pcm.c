@@ -27,6 +27,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app/audio_job.h"
+#include "app/rtos_static.h"
 #include "debuglink/dlog.h"
 #include "dmr_glue.h"
 #include "pcm_ring.h"
@@ -62,7 +63,8 @@ static const hrc_pcm_cfg_t *cfg;
 #define FIFO_TASK_STACK		176	// words: 704 B, the stack check's 336 deepest + 208 port + 128 margin, and a few
 _Static_assert(AUDIO_BLOCK_SAMPLES % PCM_RING_CHUNK == 0, "a block is whole chunks");
 _Static_assert(PCM_RING_CHUNK == HRC_PROMPT_CHUNK, "a ring chunk is one FIFO write");
-static pcm_ring_t *ring;		// from the heap with the feeder, on the first FIFO use
+static pcm_ring_t ring_store RFOUNDRY_CPU_RAM;	// CPU only: the audio task fills it, the feeder empties it
+static pcm_ring_t *const ring = &ring_store;
 static TaskHandle_t feeder;
 static hrc_t *volatile fifo_chip;	// the chip whose FIFO the speaker blocks go to, NULL: none
 static hrc_t *volatile fm_chip;		// the board's chip in FM receive (hrc_pcm_fm_chip), NULL: not
@@ -205,19 +207,7 @@ static void fifo_follow(void)
 		return;
 	}
 	if (chip != NULL && feeder == NULL) {
-		ring = pvPortMalloc(sizeof *ring);
-		if (ring == NULL || xTaskCreate(feeder_task, "fifo", FIFO_TASK_STACK, NULL, FIFO_TASK_PRIORITY,
-						&feeder) != pdPASS) {
-			vPortFree(ring);
-			ring = NULL;
-			feeder = NULL;
-			static bool told;	// tried again each block; said once
-			if (!told) {
-				told = true;
-				dlog("i2s: prompt FIFO: no memory, speaker silent in the FM copy");
-			}
-			return;
-		}
+		RTOS_TASK(feeder_task, "fifo", FIFO_TASK_STACK, NULL, FIFO_TASK_PRIORITY, &feeder);
 	}
 	if (fifo_chip != NULL) {
 		fifo_release();
@@ -296,19 +286,19 @@ static void audio_task(void *arg)
 	}
 }
 
-static bool create_audio_task(void)
+// The one place that creates the task, while its handle is NULL: its memory is static (app/rtos_static.h)
+static void create_audio_task(void)
 {
-	if (xTaskCreate(audio_task, "audio", AUDIO_TASK_STACK, NULL, AUDIO_TASK_PRIORITY, &task) != pdPASS) {
-		task = NULL;
-		return false;
-	}
-	return true;
+	RTOS_TASK(audio_task, "audio", AUDIO_TASK_STACK, NULL, AUDIO_TASK_PRIORITY, &task);
 }
 
 #if CONFIG_M17_VOICE && CONFIG_DEBUGLINK
 bool hrc_pcm_defer(void (*job)(void))
 {
-	return (task != NULL || create_audio_task()) && audio_job_submit(task, job);
+	if (task == NULL) {
+		create_audio_task();
+	}
+	return audio_job_submit(task, job);
 }
 #endif
 
@@ -324,8 +314,9 @@ static void clock(bool on)
 bool hrc_pcm_start(const hrc_pcm_cfg_t *c, audio_block_cb_t cb, void *ctx)
 {
 #if CONFIG_M17_VOICE && CONFIG_DEBUGLINK
-	if (task == NULL && !create_audio_task())
-		return false;
+	if (task == NULL) {
+		create_audio_task();
+	}
 	if (cfg == NULL) {
 		cfg = c;
 		hw_setup();
@@ -334,8 +325,7 @@ bool hrc_pcm_start(const hrc_pcm_cfg_t *c, audio_block_cb_t cb, void *ctx)
 	if (task == NULL) {
 		cfg = c;
 		hw_setup();
-		if (!create_audio_task())
-			return false;
+		create_audio_task();
 	}
 #endif
 	block_ctx = ctx;

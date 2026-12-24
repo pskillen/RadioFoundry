@@ -41,6 +41,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app/audio_job.h"
+#include "app/rtos_static.h"
 #if CONFIG_VOX
 #include "audio/miclevel/miclevel.h"
 #endif
@@ -486,19 +487,19 @@ static void isr_register(void)
 	hrc_irq_restore(s);
 }
 
-static bool create_audio_task(void)
+// The one place that creates the task, while its handle is NULL: its memory is static (app/rtos_static.h)
+static void create_audio_task(void)
 {
-	if (xTaskCreate(audio_task, "audio", AUDIO_TASK_STACK, NULL, AUDIO_TASK_PRIORITY, &task) != pdPASS) {
-		task = NULL;
-		return false;
-	}
-	return true;
+	RTOS_TASK(audio_task, "audio", AUDIO_TASK_STACK, NULL, AUDIO_TASK_PRIORITY, &task);
 }
 
 #if CONFIG_M17_VOICE && CONFIG_DEBUGLINK
 bool hrc_audio_pcm_defer(void (*job)(void))
 {
-	return (task != NULL || create_audio_task()) && audio_job_submit(task, job);
+	if (task == NULL) {
+		create_audio_task();
+	}
+	return audio_job_submit(task, job);
 }
 #endif
 
@@ -511,8 +512,7 @@ bool hrc_audio_pcm_start(audio_block_cb_t cb, void *ctx)
 	}
 	if (task == NULL) {
 		isr_register();
-		if (!create_audio_task())
-			return false;
+		create_audio_task();
 	}
 #if CONFIG_M17_VOICE && CONFIG_DEBUGLINK
 	else if (!isr_registered) {

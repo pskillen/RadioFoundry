@@ -14,6 +14,7 @@
 #include "hal_time.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "app/rtos_static.h"
 #include "ui.h"
 #include "ui_app.h"
 #include "ui_screens.h"
@@ -31,13 +32,13 @@
 
 #define UI_TASK_PRIORITY	(tskIDLE_PRIORITY + 1)	// below the radio and input tasks
 // List screens and Find: about 1.2 KB measured on the host, plus the driver. The static stack check's deepest chain
-// needs up to 1744 bytes on the STM32 radios (an inbox row's contact name), the same on macOS and in CI now that the
+// needs up to 1752 bytes on the STM32 radios (an inbox row's contact name), the same on macOS and in CI now that the
 // link order is sorted (gotchas 13.10); the quick screen's tiles and the dual Home's layout table (dual_choose) live in
-// frames of their own to stay below it, as a 4 bpp panel's palette lookup adds 48 bytes under every fill. 520 words
-// (2080 bytes) leave the 208 byte port overhead and the 128 byte margin, nothing more.
+// frames of their own to stay below it, as a 4 bpp panel's palette lookup adds 48 bytes under every fill. 524 words
+// (2096 bytes) leave the 208 byte port overhead, the 128 byte margin and 8 bytes.
 // Every word here is RAM on all radios: raise it only by what the check shows
 #ifndef UI_TASK_STACK_WORDS		// a board may set more (board.mk) for a deeper chain on its platform
-#define UI_TASK_STACK_WORDS	520
+#define UI_TASK_STACK_WORDS	524
 #endif
 
 #define SPLASH_MS		1000
@@ -268,5 +269,5 @@ void ui_boot_splash(void)
 
 void ui_start(void)
 {
-	xTaskCreate(ui_task, "ui", UI_TASK_STACK_WORDS, NULL, UI_TASK_PRIORITY, &ui_handle);
+	RTOS_TASK(ui_task, "ui", UI_TASK_STACK_WORDS, NULL, UI_TASK_PRIORITY, &ui_handle);
 }
