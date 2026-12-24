@@ -188,6 +188,10 @@ void d890uv_aprs_open(bool on);	// the receive audio stays on with the squelch c
 bool d890uv_optb_absent(void);
 uint16_t d890uv_optb_frame(const uint8_t **frame);
 #endif
+#if CONFIG_BT_MIC_TEST
+// The last key scan saw a PTT held, the radio's or a linked device's (input_d890uv.c)
+bool d890uv_ptt_held(void);
+#endif
 #if CONFIG_BT
 #include "bluetooth/bt_dev.h"
 #include "optboard/optb_link.h"
@@ -209,8 +213,6 @@ void d890uv_bt_route(uint8_t path, bool local);
 // TEST ONLY: a command sent to the module, and a line from it (radio_d890uv.c, mic_test.h)
 void d890uv_mic_test_sent(const char *s, uint16_t n);
 void d890uv_mic_test_heard(const char *s);
-// The last key scan saw a PTT held, the radio's or a linked device's (input_d890uv.c)
-bool d890uv_ptt_held(void);
 #endif
 // Its state for the view (view_d890uv.c): "bt=<session state>,<module version>,links,lines,errors,in,out,sent,refused,
 // drops"
