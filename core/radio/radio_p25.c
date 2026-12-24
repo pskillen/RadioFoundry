@@ -1397,6 +1397,9 @@ bool radio_p25_tx_go(void)
 {
 	p25_engine_t *e = engine();
 
+#if CONFIG_IMBE
+	imbeVoiceTxKeyed();	// the board keyed before this call: its mic route is set
+#endif
 	return e != NULL && p25_engine_tx_go(e);
 }
 

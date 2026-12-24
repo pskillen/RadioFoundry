@@ -238,12 +238,13 @@ manual are this size.
 ### DM-1701 languages
 
 The default image is English and Spanish. Chinese builds beside it: the app region is sectors 3-9, 720 KB, and the
-two languages leave room with the debug link on once satellite tracking, NXDN and SNMP are left out
+two languages leave room with the debug link on once satellite tracking, NXDN, P25 Phase 2, audio linking over the
+network and SNMP are left out
 ([the feature matrix](../feature-matrix.md#whole-images)). Pick Chinese as the Radio language when you install with the
 web flasher ([Installing](02-installing.md)), or build it:
 
 ```
-make BOARD=dm1701 CONFIG_LANG_ZH=y CONFIG_LANG_DEFAULT_ZH=y CONFIG_SATELLITE_TLE=n CONFIG_NXDN=n CONFIG_SNMP=n
+make BOARD=dm1701 CONFIG_LANG_ZH=y CONFIG_LANG_DEFAULT_ZH=y CONFIG_SATELLITE_TLE=n CONFIG_NXDN=n CONFIG_SNMP=n CONFIG_P25_PHASE2=n CONFIG_NET_USRP=n
 ```
 
 The CI build (`board.toml [ci] extra`) builds the same image. A Chinese line is 16 pixels high, so while the radio is
@@ -295,7 +296,8 @@ Tested on one DM-1701, on air against the SDR bench where RF is involved:
 | USB network | The switch to network mode, the address from the computer (macOS) and ping |
 
 Partly checked: VOX. Silence and the radio's own beeps don't key it. Keying on a voice hasn't been checked.
-Each half of the split duplex repeater passes on air with one radio; a real pair of radios hasn't been tested.
+With split duplex built in (a custom build), each half of the split duplex repeater passes on air with one radio;
+a real pair of radios hasn't been tested.
 Host-tested only: IP over DMR to another radio and the services in USB network mode, control station mode, roaming,
 ARS and LRRP.
 
@@ -454,10 +456,11 @@ build it in and make room without YSF or without Spanish (about 29 KB), then ins
 
 ```
 make BOARD=mduv380 CONFIG_HOTSPOT_SPLIT=y CONFIG_YSF=n
-make BOARD=mduv380 CONFIG_SNMP=y CONFIG_NET_RIGCTL=y CONFIG_HOTSPOT_SPLIT=y CONFIG_LANG_ES=n
+make BOARD=mduv380 CONFIG_SNMP=y CONFIG_NET_RIGCTL=y CONFIG_HOTSPOT_SPLIT=y CONFIG_LANG_ES=n CONFIG_P25_PHASE2=n
 ```
 
-Everything else in the default image stays, including YSF, P25, NXDN and the IP gateway's other services.
+The second command builds all three, so it also leaves out P25 Phase 2. Everything else in the default image stays in
+both, including P25 conventional and Phase 1 trunking, NXDN and the IP gateway's other services.
 
 ### What the MD-UV380 lacks
 
@@ -466,6 +469,8 @@ Everything else in the default image stays, including YSF, P25, NXDN and the IP 
   nothing; then the module is switched off again. Once heard, the module is powered only while **Settings > Location >
   GPS** is on, which takes effect at once.
 - No SNMP, split duplex repeater or rig control over the network in the default image ([MD-UV380 SNMP, split duplex and rig control](#md-uv380-snmp-split-duplex-and-rig-control)).
+- No overheating warning or switch-off ([Overheating](16-battery-and-power.md#overheating)): the default image has no room
+  for them.
 - Keys, display, channel knob, volume knob, GPS sentences and the settings store are checked on a Retevis RT3S GPS;
   FM and DMR voice on air are not yet: treat those as untested.
 
