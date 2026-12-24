@@ -255,8 +255,6 @@ void air_softmodem_rx_reset(air_softmodem_t *m);
 // and for what is left at the end of the call (a chunk never waits for the next call)
 void air_softmodem_rx(air_softmodem_t *m, const int16_t *samples, uint16_t n, uint32_t t_us);
 
-extern uint32_t air_softmodem_search_calls;	// host tests: calls to search since open or reset
-
 // ── Transmit (air_softmodem_tx.c) ──
 // Symbols to samples for a transmit tap: each symbol's level, after the tap's low-end filter (hal_baseband_t.tx_lf, tx_hp_dhz),
 // through one table, the profile's pulse convolved with the tap's equalizer (tx_eq) and scaled to its counts, at the

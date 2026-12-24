@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "air/air_rx_work.h"
 #include "air/air_softmodem.h"
 #include "air/air_syms.h"
 #include "radio/tones.h"
@@ -18,6 +19,8 @@
 #include "p25/p25.h"
 
 #define NXDN_FRAME_SYMS_LOCK	192u
+
+air_rx_work_t air_rx_work;	// AIR_RX_WORK: counts calls to search
 
 static int failures, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -798,19 +801,19 @@ static void test_lock_window_skips_middle(void)
 	CHECK(m.locked, "locked before window probe");
 	m.since_sync = (uint16_t)(NXDN_FRAME_SYMS_LOCK / 2);
 	m.cand_q = 0xFFFFu;
-	air_softmodem_search_calls = 0;
+	air_rx_work.search = 0;
 	air_softmodem_rx(&m, tap + from, 8, T0 + (uint32_t)(((uint64_t)from * 1000000) / 8000));
-	CHECK(air_softmodem_search_calls == 0, "mid-frame search calls %u", air_softmodem_search_calls);
+	CHECK(air_rx_work.search == 0, "mid-frame search calls %u", air_rx_work.search);
 	m.since_sync = (uint16_t)(NXDN_FRAME_SYMS_LOCK - 2);
 	m.cand_q = 0xFFFFu;
-	air_softmodem_search_calls = 0;
+	air_rx_work.search = 0;
 	air_softmodem_rx(&m, tap + from, 8, T0 + (uint32_t)(((uint64_t)from * 1000000) / 8000));
-	CHECK(air_softmodem_search_calls > 0, "near-period search calls %u", air_softmodem_search_calls);
+	CHECK(air_rx_work.search > 0, "near-period search calls %u", air_rx_work.search);
 	m.since_sync = (uint16_t)(NXDN_FRAME_SYMS_LOCK + 50);
 	m.cand_q = 0xFFFFu;
-	air_softmodem_search_calls = 0;
+	air_rx_work.search = 0;
 	air_softmodem_rx(&m, tap + from, 64, T0 + (uint32_t)(((uint64_t)from * 1000000) / 8000));
-	CHECK(air_softmodem_search_calls > 0, "past period searches %u", air_softmodem_search_calls);
+	CHECK(air_rx_work.search > 0, "past period searches %u", air_rx_work.search);
 }
 
 static void testHole(void)
@@ -1361,10 +1364,11 @@ static void testNoiseSearchLoad(void)
 		CHECK(opened, "%s: open", mode->name);
 		if (!opened)
 			continue;
+		air_rx_work.search = 0;
 		feed(&m, RATE, 0, RATE * SECONDS, 256);
-		CHECK(air_softmodem_search_calls * 100u < filtered * 15u,
+		CHECK(air_rx_work.search * 100u < filtered * 15u,
 		      "%s: %u searches in %u filtered samples (%.1f %%)", mode->name,
-		      air_softmodem_search_calls, filtered, 100.0 * air_softmodem_search_calls / filtered);
+		      air_rx_work.search, filtered, 100.0 * air_rx_work.search / filtered);
 	}
 }
 

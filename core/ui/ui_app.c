@@ -40,7 +40,7 @@
 #include "dmr/sfr.h"
 #endif
 
-#define UI_STACK_MAX		8
+#define UI_STACK_MAX		(CONFIG_M17 ? 8 : 6)	// M17's Save as contact, from the channel editor under Zones, is the deepest
 #define TOAST_MS		1800
 #define VOLUME_MS		3000	// the volume screen closes this long after the last key, the knob's bar after its last turn
 #define ENTRY_TIMEOUT_MS	10000

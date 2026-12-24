@@ -70,7 +70,6 @@ static uint8_t track_shift_for(const air_profile_t *p, uint32_t rate_hz)
 #define HOLE_US		2000			// input time off by more: samples were lost
 #define GAIN_MAX	(1u << 20)		// 16 line units per summed count
 
-uint32_t air_softmodem_search_calls;
 // A slope tap: the leak's range (the sum stays in 32 bits: 2^16 x 2^LEAK_MAX), the offset average ahead of the
 // integrator (2^10 samples: an offset left in is multiplied by up to 2^leak; from an open its window starts at 2^4
 // and doubles every 256 samples, so a signal from the first sample is not lost to a 1 s settling), the baseline's
@@ -356,7 +355,6 @@ void air_softmodem_rx_reset(air_softmodem_t *m)
 	m->sync_wait = 0;
 	m->gap = true;
 	m->n = 0;
-	air_softmodem_search_calls = 0;
 	m->integ = 0;
 	m->base = 0;
 	m->two_past = 0;
@@ -1404,7 +1402,6 @@ SM_HOT static uint16_t search(const air_softmodem_t *m, unsigned back, unsigned 
 	int32_t lvl_min = m->gain_known ? LVL_MIN_KNOWN : LVL_MIN_TRACKED;
 	uint16_t best = Q_NONE;
 
-	air_softmodem_search_calls++;
 	AIR_RX_ADD(search, 1);
 	while (mask) {
 		unsigned i = (unsigned)__builtin_ctz(mask);

@@ -412,7 +412,7 @@ TESTS   += airSoftmodemTest
 # The modes whose receive hooks and sync patterns the test runs through the soft modem
 SOFTMODEM_MODES := $(sort $(CORE)/air/air_framer.c $(CORE)/radio/tones.c $(P25) $(NXDN) $(M17ENG) $(FEC))
 airSoftmodemTest: airSoftmodemTest.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_softmodem.h $(CORE)/dsp/fxp.h $(SOFTMODEM_MODES) $(ROOT)/hal/hal_baseband.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_AIR_RX_ADAPT=1 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -o $@ airSoftmodemTest.c $(CORE)/air/air_softmodem.c $(SOFTMODEM_MODES) -lm
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_AIR_RX_ADAPT=1 -DCONFIG_M17=1 -DCONFIG_M17_PACKET=1 -DAIR_RX_WORK -o $@ airSoftmodemTest.c $(CORE)/air/air_softmodem.c $(SOFTMODEM_MODES) -lm
 # The soft modem's transmitter against floating point pulses, and sent through it to its receiver
 TESTS   += airSoftmodemTxTest
 airSoftmodemTxTest: airSoftmodemTxTest.c $(CORE)/air/air_softmodem_tx.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_softmodem.h $(CORE)/dsp/fxp.h $(CORE)/air/air_framer.c $(P25) $(NXDN) $(YSF) $(FEC) $(CORE)/dmr/ambe/ambeFec.c $(ROOT)/hal/hal_baseband.h
