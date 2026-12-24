@@ -58,7 +58,7 @@ is `tools/bringup.py list --radio <id>`.
 | `p25_trunk` | not recorded | not recorded | not recorded | not recorded | not written | fail | not recorded | fail | off | pass, needs re-run | not recorded | not recorded |
 | `p25_phase2` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded | off | pass, needs re-run | not recorded | not recorded |
 | `nxdn` | not recorded | not recorded | not recorded | not recorded | not written | partial, needs re-run | not recorded | partial, needs re-run | fail | partial, needs re-run | partial, needs re-run | not recorded |
-| `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not written | pass, needs re-run | not recorded | not recorded | pass, needs re-run | pass, needs re-run | not recorded | not recorded |
+| `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not written | pass, needs re-run | not recorded | not recorded | pass, needs re-run | pass | not recorded | not recorded |
 | `dpmr` | not recorded | not recorded | off | off | off | off | off | off | off | not recorded | off | off |
 | `ysf` | not recorded | pass (seed) | not recorded | not recorded | not written | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded |
 | `m17` | off | off | off | off | not written | off | off | off | off | not recorded | off | off |
@@ -68,8 +68,8 @@ is `tools/bringup.py list --radio <id>`.
 | `m17_static_codec` | off | off | off | off | off | off | off | off | off | not recorded | off | off |
 | `mbe2400` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `dmr_voice` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | partial, needs re-run | partial, needs re-run | fail | fail | fail | partial, needs re-run | not recorded |
-| `dmr_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded | pass, needs re-run | partial, needs re-run | not recorded |
-| `dmr_aes` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded |
+| `dmr_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded | pass | partial, needs re-run | not recorded |
+| `dmr_aes` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | not recorded | not recorded | not recorded | pass | not recorded | not recorded |
 | `dmr_data_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded |
 | `dmr_talker_alias` | not recorded | pass (seed) | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `dmr_gps` | not recorded | pass (seed) | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | off | not recorded |
@@ -104,6 +104,7 @@ is `tools/bringup.py list --radio <id>`.
 | `gps` | pass (seed) | not recorded | ✕ | not recorded | not recorded | partial, needs re-run | not recorded | partial, needs re-run | partial, needs re-run | fail | ✕ | ✕ |
 | `satellite_tle` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `gps_icon` | not recorded | not recorded | ✕ | not recorded | not recorded | pass, needs re-run | not recorded | not recorded | pass, needs re-run | pass, needs re-run | ✕ | ✕ |
+| `channel_range` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `position` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | not recorded | partial, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `dmr_data_rx` | not recorded | pass (seed) | pass (seed) | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `dmr_sms` | not recorded | pass (seed) | pass (seed) | not recorded | pass (seed) | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
@@ -126,14 +127,14 @@ is `tools/bringup.py list --radio <id>`.
 | `hostlink` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `hotspot` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | not written | pass, needs re-run | off | not recorded |
 | `split_duplex` | pass (seed) | off | pass (seed) | not written | not written | off | off | not written | not written | not written | not written | not recorded |
-| `debuglink` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | fail | partial, needs re-run | pass, needs re-run |
-| `task_stacks` | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run |
+| `debuglink` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass | fail | partial, needs re-run | pass, needs re-run |
+| `task_stacks` | not recorded | not recorded | not recorded | not recorded | not recorded | pass | pass | pass | pass | pass | pass | pass |
 | `task_cpu` | off | off | off | off | off | off | off | off | off | off | off | off |
 | `debug_mem` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | pass, needs re-run | not recorded | not recorded |
-| `cps_openfw` | not recorded | pass (seed) | not recorded | pass (seed) | pass (seed) | partial, needs re-run | pass, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
+| `cps_openfw` | not recorded | pass (seed) | not recorded | pass (seed) | pass (seed) | partial, needs re-run | pass, needs re-run | partial, needs re-run | pass, needs re-run | pass | pass, needs re-run | not recorded |
 | `cps_fast` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `stub_entry` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
-| `crash_log` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
+| `crash_log` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass | pass, needs re-run | not recorded |
 | `crash_screen` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | not recorded |
 | `crash_report` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | not recorded |
 | `watchdog` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | partial, needs re-run | pass | pass, needs re-run | not recorded |
@@ -144,7 +145,7 @@ is `tools/bringup.py list --radio <id>`.
 | `usb_serial_request` | off | not recorded | off | off | not recorded | partial, needs re-run | not recorded | off | off | not recorded | off | off |
 | `dmr_ip_gateway` | not recorded | not recorded | pass (seed) | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | off | fail | off | not recorded |
 | `dmr_tx_spacing` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | partial, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
-| `zone_share` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | partial, needs re-run | off | partial, needs re-run | ✕ | not recorded |
+| `zone_share` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | partial, needs re-run | off | partial | ✕ | not recorded |
 | `dmr_control_station` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | off | pass, needs re-run | off | ✕ |
 | `net_tcp` | not recorded | not recorded | pass (seed) | pass (seed) | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `net_kiss` | not recorded | not recorded | not recorded | not recorded | off | partial, needs re-run | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
@@ -156,13 +157,13 @@ is `tools/bringup.py list --radio <id>`.
 | `mdns` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `tftp` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | partial, needs re-run | off | not recorded | off | not recorded |
 | `tftp_iddb` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off | not recorded | off | not recorded |
-| `dmr_iddb` | not recorded | not recorded | not recorded | not recorded | not recorded | fail | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
+| `dmr_iddb` | not recorded | not recorded | not recorded | not recorded | not recorded | fail | pass | pass | pass | pass | ✕ | not recorded |
 | `iddb_compact` | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | fail | fail | pass, needs re-run | not recorded |
 | `snmp` | not recorded | off | not recorded | not recorded | not recorded | off | off | partial, needs re-run | off | not recorded | off | not recorded |
 | `net_ppp` | not recorded | off | pass (seed) | pass (seed) | off | off | off | pass, needs re-run | off | off | off | not recorded |
 | `ui_navigation` | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
 | `key_lock` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
-| `channel_knob` | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not recorded |
+| `channel_knob` | not recorded | not recorded | not recorded | not recorded | not recorded | pass | pass | pass | pass | pass | pass | not recorded |
 | `hand_mic` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | fail | not recorded | not recorded |
 | `ui_settings` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | partial, needs re-run | partial, needs re-run | partial, needs re-run | partial, needs re-run | ✕ | not recorded |
 | `diag` | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | ✕ | not recorded |
@@ -223,6 +224,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 <!-- generated: tools/boards.py docs feature-defaults; edit config/features.mk and boards/*/config.mk -->
 | Feature switch | DM-32UV | DM-1701 | DM-1801 Pro | DB25-D PRO | MD-380 | MD-UV380 | MD-9600 | GD-88 | AT-D578UV | AT-D890UV | RT10 | DM-36 |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `CHANNEL_RANGE` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `USB_SERIAL_REQUEST` | ○ | ● | ○ | ○ | ● | ● | ● | ○ | ○ | ● | ○ | ○ |
 | `FM` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `SUBTONE` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
