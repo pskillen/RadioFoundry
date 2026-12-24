@@ -30,6 +30,9 @@
 #if CONFIG_YSF
 #include "ysf/ysf_codeplug.h"
 #endif
+#if CONFIG_DPMR
+#include "dpmr/dpmr_codeplug.h"
+#endif
 
 // The UI services' one radio view copy (the UI task's only; too big for its stack). A service fetches it with
 // radio_get_view and reads it before returning: nothing may hold it across a call into another service
@@ -64,6 +67,8 @@ extern radio_view_t ui_svc_view;
 #define UI_FEAT_YSF		(1u << 25)	// YSF on this board (CONFIG_YSF, radio_ysf_fits): the same
 #define UI_FEAT_M17		(1u << 26)	// M17 on this board (CONFIG_M17, radio_m17_fits): the same
 #define UI_FEAT_M17_PACKET	(1u << 27)	// M17 packet receive enabled and supported by the board
+#define UI_FEAT_AIR_SHIFT	(1u << 28)	// an air carrier shift (hal_radio_t.air_tx_shift, radio/air_shift.h): Soft modem offset
+#define UI_FEAT_DPMR		(1u << 29)	// dPMR on this board (CONFIG_DPMR, radio_dpmr_fits): the same
 uint32_t ui_svc_features(void);
 // The parts of it each package reports (ui_svc_features ORs them): dmr-voice / radio core, dmr-data, storage-cps,
 // radio-features
@@ -100,7 +105,7 @@ bool ui_svc_mode(uint8_t mode);			// radio_mode_t: the VFO's mode (a channel's g
 static inline const char *ui_mode_name(uint8_t mode)
 {
 	return mode == RADIO_MODE_DMR ? "DMR" : mode == RADIO_MODE_P25 ? "P25" : mode == RADIO_MODE_NXDN ? "NXDN" :
-	       mode == RADIO_MODE_YSF ? "YSF" : mode == RADIO_MODE_M17 ? "M17" : "FM";
+	       mode == RADIO_MODE_YSF ? "YSF" : mode == RADIO_MODE_M17 ? "M17" : mode == RADIO_MODE_DPMR ? "dPMR" : "FM";
 }
 // Copy to VFO: the channel on view into the VFO, which opens (CONFIG_VFO). Returns a radio_vfo_copy_t: VFO_COPY_OK
 // when the request went to the radio core, else why nothing changed
@@ -134,6 +139,12 @@ bool ui_svc_ysf_wx(uint8_t cmd, uint32_t arg, const char *text);
 void ui_svc_ysf_wx_state(radio_ysf_wx_t *out);
 bool ui_svc_ysf_wx_room(uint8_t i, ysf_wx_room_t *out);
 #endif
+#if CONFIG_DPMR
+// This radio's own dPMR address where a channel names none (dpmr_own_load)
+uint32_t ui_svc_dpmr_own(void);
+// The dPMR settings of the VFO and of a channel changed to dPMR for now (radio_dpmr_settings)
+void ui_svc_dpmr_settings(dpmr_chan_t *out);
+#endif
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF || CONFIG_M17
 // A P25, NXDN, YSF or M17 channel's own settings, its tag's parameter block (p25-codeplug.md 2, nxdn-codeplug.md 2,
 // ysf-codeplug.md 2, m17-codeplug.md)
@@ -149,6 +160,9 @@ typedef union {
 #endif
 #if CONFIG_YSF
 	ysf_chan_t ysf;
+#endif
+#if CONFIG_DPMR
+	dpmr_chan_t dpmr;
 #endif
 } ui_air_conv_t;
 // ui_svc_write_channel for a P25, NXDN or YSF channel (ch's kind, or a plain one in that mode) with conv as its block: the

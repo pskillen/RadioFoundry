@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// The memory the NXDN and YSF engines run in (radio_air.h)
+// The memory the NXDN, YSF and dPMR engines run in (radio_air.h)
 #include "config.h"
 #if CONFIG_NXDN || CONFIG_YSF	// the whole file
 #include "board.h"
@@ -28,6 +28,10 @@ void *radio_air_idle_mem(size_t *len)
 #include "ysf/ysf_engine.h"
 #include "radio/radio_ysf.h"
 #endif
+#if CONFIG_DPMR
+#include "dpmr/dpmr_engine.h"
+#include "radio/radio_dpmr.h"
+#endif
 
 // One block for whichever of them runs, 8-aligned as their users check (a uint64_t member is 4-aligned on some
 // cores: C-SKY's ABI, where the engines then refused the block)
@@ -37,6 +41,9 @@ typedef union {
 #endif
 #if CONFIG_YSF
 	ysf_engine_t ysf;
+#endif
+#if CONFIG_DPMR
+	dpmr_engine_t dpmr;
 #endif
 #if RADIO_AIR_VW_OWN
 	radio_air_vw_mem_t vw;
@@ -62,6 +69,12 @@ void *radio_air_idle_mem(size_t *len)
 #endif
 #if CONFIG_YSF
 	if (radio_ysf_running()) {
+		*len = 0;
+		return NULL;
+	}
+#endif
+#if CONFIG_DPMR
+	if (radio_dpmr_running()) {
 		*len = 0;
 		return NULL;
 	}

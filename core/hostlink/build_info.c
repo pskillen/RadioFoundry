@@ -2,6 +2,7 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // What this build is, for VERSION in either listener (see build_info.h)
 #include "config.h"
+#include <string.h>
 #include "hostlink/build_info.h"
 #include "ui/i18n.h"
 #if CONFIG_P25
@@ -15,6 +16,9 @@
 #endif
 #if CONFIG_YSF
 #include "radio/radio_ysf.h"
+#endif
+#if CONFIG_DPMR
+#include "radio/radio_dpmr.h"
 #endif
 
 #ifndef RFOUNDRY_PRESET
@@ -33,20 +37,8 @@ const char *build_start_now(void) { return lang_code(lang_find(0)); }
 // The air-framed modes, each only where the board runs it (build_modes_now)
 #if CONFIG_P25_TRUNK
 #define P25_F	"P25,P25_TRUNK,"
-#elif CONFIG_P25
+#else
 #define P25_F	"P25,"
-#else
-#define P25_F	""
-#endif
-#if CONFIG_NXDN
-#define NXDN_F	"NXDN,"
-#else
-#define NXDN_F	""
-#endif
-#if CONFIG_YSF
-#define YSF_F	"YSF,"
-#else
-#define YSF_F	""
 #endif
 #if CONFIG_M17_PACKET
 #define M17_PACKET_F	"M17_PACKET,"
@@ -58,18 +50,6 @@ const char *build_start_now(void) { return lang_code(lang_find(0)); }
 #else
 #define M17_CONTACTS_F	""
 #endif
-#if CONFIG_M17
-#define M17_F	"M17," M17_CONTACTS_F M17_PACKET_F
-#else
-#define M17_F	""
-#endif
-// Indexed by the modes the board runs: bit 0 P25, 1 NXDN, 2 YSF, 3 M17
-static const char *const modes[16] = {
-	"", P25_F, NXDN_F, P25_F NXDN_F,
-	YSF_F, P25_F YSF_F, NXDN_F YSF_F, P25_F NXDN_F YSF_F,
-	M17_F, P25_F M17_F, NXDN_F M17_F, P25_F NXDN_F M17_F,
-	YSF_F M17_F, P25_F YSF_F M17_F, NXDN_F YSF_F M17_F, P25_F NXDN_F YSF_F M17_F,
-};
 
 static const char features[] =
 #if CONFIG_NXDN_SCRAMBLER
@@ -263,29 +243,35 @@ static const char features[] =
 #endif
 	"HOSTLINK";	// both listeners run on the host link (USB CDC or a UART)
 
-// P25, NXDN, YSF and M17 run where the board's air interface carries them: the Codeplug Editor offers their channels
-// only there
+// P25, NXDN, YSF, M17 and dPMR run where the board's air interface carries them: the Codeplug Editor offers their
+// channels only there
 const char *build_modes_now(void)
 {
-	unsigned i = 0;
+	// One buffer, rebuilt at each call: its callers copy it into their reply at once
+	static char modes[sizeof("P25,P25_TRUNK,NXDN,YSF,M17,M17_CONTACTS,M17_PACKET,DPMR,")];
 
+	modes[0] = '\0';
 #if CONFIG_P25
 	if (radio_p25_fits())
-		i |= 1u;
+		strcat(modes, P25_F);
 #endif
 #if CONFIG_NXDN
 	if (radio_nxdn_fits())
-		i |= 2u;
+		strcat(modes, "NXDN,");
 #endif
 #if CONFIG_YSF
 	if (radio_ysf_fits())
-		i |= 4u;
+		strcat(modes, "YSF,");
 #endif
 #if CONFIG_M17
 	if (radio_m17_fits())
-		i |= 8u;
+		strcat(modes, "M17," M17_CONTACTS_F M17_PACKET_F);
 #endif
-	return modes[i];
+#if CONFIG_DPMR
+	if (radio_dpmr_fits())
+		strcat(modes, "DPMR,");
+#endif
+	return modes;
 }
 
 const char *build_features_now(void)

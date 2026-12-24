@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# dPMR is on in the configuration included below; here it waits for a build and a radio to check it on
+CONFIG_DPMR ?= n
 include boards/dm32/config.mk
 # No GPS leaves room for French, which the shared settings leave out
 MAXIMAL_SKIP := $(filter-out LANG_FR LANG_DEFAULT_FR,$(MAXIMAL_SKIP))

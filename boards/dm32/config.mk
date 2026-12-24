@@ -21,6 +21,9 @@ CONFIG_FONT_BIG ?= $(CONFIG_FONT_AA)
 DM32_FB_BYTES := $(shell echo $$(( (240 - $(DISPLAY_INSET_LEFT) - $(DISPLAY_INSET_RIGHT) + 1) / 2 * \
 	(320 - $(DISPLAY_INSET_TOP) - $(DISPLAY_INSET_BOTTOM)) )))
 MCU_DEFS += -DGFX_FB_BYTES=$(DM32_FB_BYTES)u
+# dPMR (docs/spec/dpmr.md): sent by the modem as NXDN at 4800 bit/s is, received by the soft modem on the receive
+# copy. It follows NXDN, which it builds on, and runs in NXDN's memory: no RAM of its own but 12 B of settings
+CONFIG_DPMR ?= $(CONFIG_NXDN)
 # VOX reads the microphone level through hal_power_t.mic_level, which this board doesn't have yet
 CONFIG_VOX ?= n
 # The platform's three TCP connections; a fourth costs about 1.4 KB of main RAM. ci's maximal configuration has
@@ -29,7 +32,7 @@ CONFIG_VOX ?= n
 BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, GD25Q128 class (docs/spec/hardware-dm32.md 10)
 # SNMP (about 6 KB) follows the IP gateway, so the maximal configuration turns it off here, for YSF's VW and
 # positions: with it the maximal image ran past the 880 KB of code space (the default image keeps SNMP)
-MAXIMAL_VARS := CONFIG_SNMP=n
+MAXIMAL_VARS := CONFIG_SNMP=n CONFIG_DPMR=n
 # What the hardware can do but this radio's driver or glue doesn't yet (docs/build-config.md, "Unsupported, not
 # written, unconfirmed"): off by default, and off in ci's maximal configuration too
 BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
@@ -59,7 +62,7 @@ MCU_DEFS += -DDM32_RF_B_DMR_DAC_C=$(DM32_RF_B_DMR_DAC_C)
 endif
 # Left out of tools/ci.sh's maximal configuration, which with YSF has room for Spanish and Italian only: French and
 # Portuguese (about 20 KB each) and Chinese (about 48 KB, 27 KB of it the glyphs). The maximal builds of the radios
-# with room still carry them
-MAXIMAL_SKIP := LANG_FR LANG_DEFAULT_FR LANG_PT LANG_DEFAULT_PT LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS
+# with room still carry them. And dPMR (about 10 KB), on by default: the maximal image has no room for it
+MAXIMAL_SKIP := LANG_FR LANG_DEFAULT_FR LANG_PT LANG_DEFAULT_PT LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS DPMR
 # the RF driver reports a synthesizer without lock (fd6818_lock_lost): the lock watch, with RX_EXT
 BOARD_SYNTH_LOCK := y

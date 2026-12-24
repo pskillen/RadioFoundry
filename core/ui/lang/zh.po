@@ -559,6 +559,11 @@ msgctxt "QUICK_WHY_FM_ONLY_YSF_CHANNEL"
 msgid "FM only: this is YSF"
 msgstr "仅 FM：这是 YSF"
 
+#: core/ui/ui_app.c
+msgctxt "QUICK_WHY_FM_ONLY_DPMR_CHANNEL"
+msgid "FM only: this is dPMR"
+msgstr "仅 FM：这是 dPMR"
+
 #: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "WHY_NOT_IN_BUILD"
 msgid "Not in this build"
@@ -1665,6 +1670,11 @@ msgid "YSF call"
 msgstr "YSF 通话"
 
 #: core/ui/ui_dual.c
+msgctxt "DUAL_VALUE_DPMR_CALL"
+msgid "dPMR call"
+msgstr "dPMR 通话"
+
+#: core/ui/ui_dual.c
 msgctxt "DUAL_VALUE_AM_SIGNAL"
 msgid "AM signal"
 msgstr "AM 信号"
@@ -2744,6 +2754,26 @@ msgctxt "CHAN_LABEL_RATE"
 msgid "Rate"
 msgstr "速率"
 
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_ADDRESSING"
+msgid "Addressing"
+msgstr "地址"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_CALL_ID"
+msgid "Call ID"
+msgstr "呼叫 ID"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_OWN_ID"
+msgid "Own ID"
+msgstr "自身 ID"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_SQUELCH"
+msgid "Squelch"
+msgstr "静噪"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "M17_LABEL_CAN"
 msgid "CAN"
@@ -2805,11 +2835,6 @@ msgid "RX group list"
 msgstr "接收组列表"
 
 #: core/ui/ui_menus.c
-msgctxt "CHAN_LABEL_OWN_ID"
-msgid "Own ID"
-msgstr "自身 ID"
-
-#: core/ui/ui_menus.c
 msgctxt "CHAN_LABEL_DIRECT_MODE"
 msgid "Direct mode"
 msgstr "直通模式"
@@ -2863,6 +2888,26 @@ msgstr "存为新信道"
 msgctxt "CHAN_LABEL_TALKAROUND"
 msgid "Talkaround"
 msgstr "直通"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_CH_CODE"
+msgid "Ch code"
+msgstr "信道码"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_COMMON_ID"
+msgid "Common ID"
+msgstr "公共 ID"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_ADDR_24BIT"
+msgid "24-bit"
+msgstr "24 位"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_SQL_BY_ID"
+msgid "By ID"
+msgstr "按 ID"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_YES"
@@ -2948,6 +2993,11 @@ msgstr "CAN 0-15"
 msgctxt "CHAN_TOAST_NAC_REPEATER"
 msgid "F7F is for repeaters"
 msgstr "F7F 仅用于中继台"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_TOAST_DPMR_NUMBER"
+msgid "dPMR numbers have 7 digits"
+msgstr "dPMR 号码为 7 位"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_TIMEOUT_RANGE"
@@ -6093,6 +6143,11 @@ msgstr "其他通话组：不播放"
 msgctxt "CALL_HINT_MON_DMON"
 msgid "MON: digital monitor"
 msgstr "MON：数字监听"
+
+#: core/ui/ui_screens.c
+msgctxt "CALL_WHY_OTHER_ID"
+msgid "Other ID: not played"
+msgstr "其他 ID：不播放"
 
 #: core/ui/ui_screens.c
 msgctxt "CALL_WHY_NOT_DN"

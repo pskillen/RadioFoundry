@@ -264,6 +264,29 @@ Pick **M17** in the channel form's **Mode**. **Talk to** sets the destination in
 A new M17 channel starts at CAN 0, with squelch on and a broadcast destination. Set your **M17 callsign** on the
 **Radio** tab. For on-radio editing, callsign fallback, and temporary destinations, see [M17](24-m17.md).
 
+### dPMR
+
+Pick **dPMR** in the channel form's **Mode** on a radio built with dPMR. Using it on the radio, and what it is:
+[Channels, zones and the VFO](07-channels-zones-vfo.md#dpmr). A dPMR channel has no contact: its addresses are its
+own fields.
+
+**dPMR channel:**
+
+| Field | Meaning |
+|---|---|
+| Channel code | 0 to 63. Blank: the radio works it out from the frequency, as dPMR radios do |
+| Addressing | Common ID: every radio with the same Common ID talks together, as dPMR446 radios do out of the box. 24-bit addresses: each radio has its own number |
+| Common ID | 1 to 254. 255 calls every Common ID |
+| Call ID | The number PTT calls: seven digits, with `*` in the last four places for a talkgroup (123456*). Blank calls every station |
+| Own ID | This radio's number on the channel, seven digits. Blank: the radio's dPMR ID |
+| Squelch | By ID: calls for you. Channel code only: every call with the channel code |
+
+**Radio tab:**
+
+| Field | Meaning |
+|---|---|
+| dPMR ID | This radio's own dPMR number, seven digits. Blank: the last seven digits of the DMR ID |
+
 ### Files
 
 **Open File** takes:
