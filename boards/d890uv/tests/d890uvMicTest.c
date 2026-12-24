@@ -35,56 +35,56 @@ static void test_log(void)
 	mic_test_over_t o;
 	memset(&t, 0, sizeof(t));
 	mic_test_shown(&t, &o);
-	CHECK(!o.headset);
-	// From idle: the link and the microphone path asked after the key-up
+	CHECK(!o.over);
+	// An over the headset is never routed for: it shows, as the radio's
+	mic_test_key(&t, 100, true);
+	mic_test_lines_out(&t, false, 1, 0x02, 100);
+	mic_test_unkey(&t);
+	mic_test_shown(&t, &o);
+	CHECK(o.over && o.route_on_ms == MIC_TEST_ROUTE_NONE && o.path == 1 && o.lines == 0x02);
+	// From idle: the route, the link and the microphone path after the key-up
 	mic_test_key(&t, 1000, true);
-	mic_test_headset(&t, 0, 0x1A);
+	mic_test_lines_out(&t, false, 0, 0x02, 1000);
+	mic_test_lines_out(&t, true, 0, 0x1A, 1010);
 	SENT("AT+AUDIO=1", 1010);
 	mic_test_heard(&t, "OK", 1040);
 	mic_test_heard(&t, "+AUDIO:1", 1120);
 	SENT("AT+MICEN=1", 1260);
 	mic_test_heard(&t, "ERR", 1280);
-	mic_test_unkey(&t);
 	mic_test_shown(&t, &o);
-	CHECK(o.headset && o.path == 0 && o.lines == 0x1A);
+	CHECK(o.route_on_ms == 10 && o.route_off_ms == MIC_TEST_ROUTE_NONE && o.path == 0 && o.lines == 0x1A);
 	CHECK(o.audio == MIC_TEST_REPLY_OK && o.micen == MIC_TEST_REPLY_ERR && o.link_ms == 120);
-	// A received call, then an over from the radio's own microphone: the headset's stays
-	SENT("AT+AUDIO=1", 2000);
-	mic_test_heard(&t, "ERR", 2010);
-	mic_test_key(&t, 3000, true);
-	mic_test_unkey(&t);
+	// The route ends before the over: when, and the headset's lines stay
+	mic_test_lines_out(&t, false, 0, 0x02, 1500);
 	mic_test_shown(&t, &o);
-	CHECK(o.audio == MIC_TEST_REPLY_OK && o.link_ms == 120);
+	CHECK(o.route_on_ms == 10 && o.route_off_ms == 500 && o.lines == 0x1A);
+	// Transmissions no PTT started (a beacon, DMR data): nothing of the record changes
+	mic_test_unkey(&t);
+	mic_test_key(&t, 2000, false);
+	mic_test_lines_out(&t, true, 3, 0x1B, 2000);
+	SENT("AT+AUDIO=1", 2010);
+	mic_test_heard(&t, "ERR", 2020);
+	mic_test_heard(&t, "+AUDIO:1", 2030);
+	SENT("AT+MICEN=1", 2040);
+	mic_test_heard(&t, "OK", 2050);
+	mic_test_shown(&t, &o);
+	CHECK(o.path == 0 && o.lines == 0x1A && o.route_off_ms == 500);
+	CHECK(o.audio == MIC_TEST_REPLY_OK && o.micen == MIC_TEST_REPLY_ERR && o.link_ms == 120);
 	// The link open before the key-up, no answer to the microphone path; another command takes the reply
 	mic_test_key(&t, 9000, true);
-	mic_test_headset(&t, 2, 0x12);
+	mic_test_lines_out(&t, true, 2, 0x12, 9000);
 	SENT("AT+MICEN=1", 9010);
 	SENT("AT+VER?", 9300);
 	mic_test_heard(&t, "OK", 9320);
 	mic_test_shown(&t, &o);
-	CHECK(o.path == 2 && o.lines == 0x12 && o.link_ms == MIC_TEST_LINK_BEFORE);
+	CHECK(o.path == 2 && o.lines == 0x12 && o.route_on_ms == 0 && o.link_ms == MIC_TEST_LINK_BEFORE);
 	CHECK(o.audio == MIC_TEST_REPLY_ERR && o.micen == MIC_TEST_REPLY_NONE);
 	// Never reported open
 	mic_test_unkey(&t);
 	mic_test_heard(&t, "+AUDIO:0", 9500);
 	mic_test_key(&t, 12000, true);
-	mic_test_headset(&t, 1, 0x18);
 	mic_test_shown(&t, &o);
-	CHECK(o.path == 1 && o.link_ms == MIC_TEST_LINK_NEVER);
-	// Transmissions no PTT started (a beacon, DMR data), with the headset routed: nothing of the record changes
-	SENT("AT+MICEN=1", 12010);
-	mic_test_heard(&t, "OK", 12020);
-	mic_test_unkey(&t);
-	mic_test_key(&t, 20000, false);
-	mic_test_headset(&t, 3, 0x1B);
-	SENT("AT+AUDIO=1", 20010);
-	mic_test_heard(&t, "OK", 20020);
-	mic_test_heard(&t, "+AUDIO:1", 20030);
-	SENT("AT+MICEN=1", 20040);
-	mic_test_heard(&t, "ERR", 20050);
-	mic_test_shown(&t, &o);
-	CHECK(o.path == 1 && o.lines == 0x18);
-	CHECK(o.audio == MIC_TEST_REPLY_ERR && o.micen == MIC_TEST_REPLY_OK && o.link_ms == MIC_TEST_LINK_NEVER);
+	CHECK(o.link_ms == MIC_TEST_LINK_NEVER);
 }
 
 int main(void)

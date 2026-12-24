@@ -542,8 +542,8 @@ static void mux_write(void)
 	uint32_t lock = d890uv_rf_lock();
 #if CONFIG_BT_MIC_TEST
 	uint8_t v = d890uv_mux_lines(mux_now, bt_path, mic_test_lines[mic_path]);
-	if (mux_now == MUX_DMR_TX && bt_path == BT_ROUTE_TX) {
-		mic_test_headset(&mic_test, mic_path, v);
+	if (mux_now == MUX_DMR_TX) {
+		mic_test_lines_out(&mic_test, bt_path == BT_ROUTE_TX, mic_path, v, hal_millis());
 	}
 #else
 	uint8_t v = d890uv_mux_lines(mux_now, bt_path, MUX_BT_MIC);

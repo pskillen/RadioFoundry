@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// TEST ONLY (CONFIG_BT_MIC_TEST): the bench's choices and the record of the last headset over (hal_mic_test.h), from
+// TEST ONLY (CONFIG_BT_MIC_TEST): the bench's choices and the record of the last PTT over (hal_mic_test.h), from
 // the switch's writes and the lines to and from the Bluetooth module. Pure, for the host test
 #ifndef D890UV_MIC_TEST_H
 #define D890UV_MIC_TEST_H
@@ -19,7 +19,7 @@ static const uint8_t mic_test_lines[MIC_TEST_PATHS] = {
 #define MIC_TEST_REPLY_MS	2000u
 
 typedef struct {
-	mic_test_over_t cur, last;
+	mic_test_over_t cur;
 	bool keyed, link;
 	uint8_t pending;		// the line awaiting its reply: 1 AT+AUDIO=1, 2 AT+MICEN=1, 0 none
 	uint8_t audio;			// the latest reply to AT+AUDIO=1: the link may be open long before an over
@@ -34,10 +34,10 @@ static inline void mic_test_key(mic_test_t *t, uint32_t now, bool ptt)
 		t->keyed = false;
 		return;
 	}
-	if (t->cur.headset) {
-		t->last = t->cur;
-	}
 	memset(&t->cur, 0, sizeof(t->cur));
+	t->cur.over = true;
+	t->cur.route_on_ms = MIC_TEST_ROUTE_NONE;
+	t->cur.route_off_ms = MIC_TEST_ROUTE_NONE;
 	t->cur.audio = t->audio;
 	t->cur.link_ms = t->link ? MIC_TEST_LINK_BEFORE : MIC_TEST_LINK_NEVER;
 	t->keyed = true;
@@ -49,14 +49,25 @@ static inline void mic_test_unkey(mic_test_t *t)
 	t->keyed = false;
 }
 
-// Voice transmit with the headset's microphone routed: these lines went out
-static inline void mic_test_headset(mic_test_t *t, uint8_t path, uint8_t lines)
+// Voice transmit's lines went out; headset: with the headset's microphone routed
+static inline void mic_test_lines_out(mic_test_t *t, bool headset, uint8_t path, uint8_t lines, uint32_t now)
 {
-	if (t->keyed) {
-		t->cur.headset = true;
-		t->cur.path = path;
-		t->cur.lines = lines;
+	if (!t->keyed) {
+		return;
 	}
+	if (headset) {
+		if (t->cur.route_on_ms == MIC_TEST_ROUTE_NONE) {
+			t->cur.route_on_ms = (int32_t)(now - t->key_ms);
+		}
+		t->cur.route_off_ms = MIC_TEST_ROUTE_NONE;
+	} else if (t->cur.route_on_ms != MIC_TEST_ROUTE_NONE) {
+		if (t->cur.route_off_ms == MIC_TEST_ROUTE_NONE) {
+			t->cur.route_off_ms = (int32_t)(now - t->key_ms);
+		}
+		return;		// the headset's lines stay on record
+	}
+	t->cur.path = path;
+	t->cur.lines = lines;
 }
 
 static inline bool mic_test_is(const char *s, uint16_t n, const char *what)
@@ -110,10 +121,10 @@ static inline void mic_test_heard(mic_test_t *t, const char *s, uint32_t now)
 	}
 }
 
-// The last over from the headset, the running one once its microphone is routed
+// The last PTT over, the running one included
 static inline void mic_test_shown(const mic_test_t *t, mic_test_over_t *out)
 {
-	*out = t->cur.headset ? t->cur : t->last;
+	*out = t->cur;
 }
 
 #endif

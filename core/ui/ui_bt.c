@@ -641,26 +641,63 @@ const ui_scr_def_t ui_bt_ask_screen = {
 };
 
 #if CONFIG_BT_MIC_TEST
-// ======================= TEST ONLY: the last headset over, to be photographed =======================
+// ======================= TEST ONLY: the last PTT over, to be photographed =======================
 
-enum { L_PATH, L_AUDIO, L_MICEN, L_LINK, L_LEVEL, L_COUNT };
+enum { L_KIND, L_SETTING, L_ROUTE, L_PATH, L_AUDIO, L_MICEN, L_LINK, L_COUNT };
 
 static uint16_t log_count(void) { return L_COUNT; }
 
+// The first linked device that may take the radio's audio, as the driver routes it
+static const char *log_kind(void)
+{
+	hal_bt_peer_t p;
+	for (uint8_t i = 0; bt_linked(&p, i, 1) != 0; i++) {
+		if ((p.uses & HAL_BT_USE_AUDIO) != 0u)
+			return p.kind == HAL_BT_KIND_OTHER ? "Other" : kind_name(p.kind);
+	}
+	return "none";
+}
+
+static void log_ms(sbuf_t *b, int32_t ms)
+{
+	sb_u32(b, (uint32_t)ms, 1);
+	sb_str(b, " ms");
+}
+
 static void log_item(uint16_t i, ui_item_t *it)
 {
-	static const char *const labels[L_COUNT] = { "Path, lines", "AT+AUDIO=1", "AT+MICEN=1", "Link open", "Mic level" };
+	static const char *const labels[L_COUNT] = { "Device", "Mic setting", "Route", "Path, lines", "AT+AUDIO=1",
+						     "AT+MICEN=1", "Link open" };
 	static const char *const replies[] = { "none", "OK", "ERR" };
 	mic_test_over_t o;
 	sbuf_t b;
 	hal_mic_test_last(&o);
 	str_copy(it->label, sizeof it->label, labels[i]);
 	sb_init(&b, it->value, sizeof it->value);
-	if (!o.headset) {
-		sb_str(&b, i == L_PATH ? "no over yet" : "-");
+	if (i == L_KIND) {
+		sb_str(&b, log_kind());
+		return;
+	}
+	if (i == L_SETTING) {
+		sb_str(&b, microphone_name(ui_svc_setting_get(UI_SET_BT_MICROPHONE)));
+		return;
+	}
+	if (!o.over) {
+		sb_str(&b, i == L_ROUTE ? "no over yet" : "-");
 		return;
 	}
 	switch (i) {
+	case L_ROUTE:
+		if (o.route_on_ms == MIC_TEST_ROUTE_NONE) {
+			sb_str(&b, "radio");
+		} else if (o.route_off_ms == MIC_TEST_ROUTE_NONE) {
+			sb_str(&b, "headset ");
+			log_ms(&b, o.route_on_ms);
+		} else {
+			sb_str(&b, "ended ");
+			log_ms(&b, o.route_off_ms);
+		}
+		break;
 	case L_PATH:
 		sb_chr(&b, (char)('A' + o.path));
 		sb_str(&b, " 0x");
@@ -668,17 +705,15 @@ static void log_item(uint16_t i, ui_item_t *it)
 		break;
 	case L_AUDIO: sb_str(&b, replies[o.audio]); break;
 	case L_MICEN: sb_str(&b, replies[o.micen]); break;
-	case L_LINK:
+	default:
 		if (o.link_ms == MIC_TEST_LINK_BEFORE) {
 			sb_str(&b, "before PTT");
 		} else if (o.link_ms == MIC_TEST_LINK_NEVER) {
 			sb_str(&b, "not said");
 		} else {
-			sb_u32(&b, (uint32_t)o.link_ms, 1);
-			sb_str(&b, " ms");
+			log_ms(&b, o.link_ms);
 		}
 		break;
-	default: sb_str(&b, "n/a"); break;	// no cheap reading of the baseband's microphone in transmit
 	}
 }
 
