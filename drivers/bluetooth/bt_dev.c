@@ -328,6 +328,11 @@ static void audio_tick(uint32_t now, bool on, bool ptt)
 		// speaker mic before its payloads, bt_kind_is) has both
 		bool known = bt.linked[i].kind != HAL_BT_KIND_OTHER;
 		mic = mic || k->audio_in || !known;
+#if CONFIG_BT_MIC_TEST
+		// TEST ONLY: a headset that says it is headphones or a loudspeaker (by its class) is tried as one with a
+		// microphone. Not the fix: "received audio only" is meant
+		mic = mic || bt.linked[i].kind == HAL_BT_KIND_HEADPHONES;
+#endif
 		spk = spk || k->audio_out || !known;
 	}
 	uint8_t radio = port->radio_audio != NULL ? port->radio_audio() : BT_RADIO_IDLE;

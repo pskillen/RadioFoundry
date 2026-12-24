@@ -96,7 +96,9 @@ static void clear(void)
 
 static const uint8_t addr[6] = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xAB };
 
-// The module on with a headset linked and allowed audio and PTT
+// The module on with a headset linked and allowed audio and PTT, of the kind the core knows it as
+static uint8_t linked_as = HAL_BT_KIND_HEADSET;
+
 static void headset(bool radio_speaker, bool radio_mic, bool by_ptt)
 {
 	hal_bt_config_t cfg;
@@ -122,7 +124,7 @@ static void headset(bool radio_speaker, bool radio_mic, bool by_ptt)
 		feed("OK\r\n");
 	}
 	feed("+CONN=0123456789AB,HF\r\n");
-	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO | HAL_BT_USE_PTT, HAL_BT_KIND_HEADSET));
+	CHECK(bt_dev_hal.allow(addr, HAL_BT_USE_AUDIO | HAL_BT_USE_PTT, linked_as));
 	settle();
 }
 
@@ -243,9 +245,29 @@ static void test_commands(void)
 	CHECK(strcmp(sent, "AT+SPKEN=0\r\nAT+MICEN=1\r\n") == 0);	// the link open already
 }
 
+// TEST ONLY: a device linked as headphones is transmitted from too; the user's Microphone choice still holds
+static void test_headphones(void)
+{
+	linked_as = HAL_BT_KIND_HEADPHONES;
+	headset(false, false, false);
+	key(MUX_TX_MIC);
+	run(50);
+	CHECK(route == BT_ROUTE_TX && lines() == 0x1A);
+	headset(false, true, false);
+	key(MUX_TX_MIC);
+	run(50);
+	CHECK(route == BT_ROUTE_NONE && lines() == 0x02);
+	headset(false, false, true);
+	key(MUX_TX_MIC);
+	run(50);
+	CHECK(route == BT_ROUTE_NONE && lines() == 0x02);
+	linked_as = HAL_BT_KIND_HEADSET;
+}
+
 int main(void)
 {
 	test_headset_mic();
+	test_headphones();
 	test_tones();
 	test_radio_mic();
 	test_commands();

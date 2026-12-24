@@ -15,7 +15,7 @@ run-boards:: d890uvAmPlanTest
 # The analog path switch's lines under a Bluetooth headset (mux_lines.h), the device layer driving the route
 TESTS   += d890uvMuxTest
 d890uvMuxTest: $(HERE)d890uvMuxTest.c $(HERE)../mux_lines.h $(BTDEV) $(ROOT)/drivers/bluetooth/cmd_at/bt_cmd_at.c $(wildcard $(ROOT)/drivers/bluetooth/*.h $(ROOT)/drivers/bluetooth/cmd_at/*.h)
-	$(CC) $(CFLAGS) $(BTDEV_FLAGS) -I$(dir $<).. -o $@ $< $(BTDEV) $(ROOT)/drivers/bluetooth/cmd_at/bt_cmd_at.c
+	$(CC) $(CFLAGS) $(BTDEV_FLAGS) -DCONFIG_BT_MIC_TEST=1 -I$(dir $<).. -o $@ $< $(BTDEV) $(ROOT)/drivers/bluetooth/cmd_at/bt_cmd_at.c
 
 run-boards:: d890uvMuxTest
 	./d890uvMuxTest
