@@ -20,6 +20,14 @@ d890uvMuxTest: $(HERE)d890uvMuxTest.c $(HERE)../mux_lines.h $(BTDEV) $(ROOT)/dri
 run-boards:: d890uvMuxTest
 	./d890uvMuxTest
 
+# Chip 0's transmit word by mode (tx_words.h)
+TESTS   += d890uvTxWordTest
+d890uvTxWordTest: $(HERE)d890uvTxWordTest.c $(HERE)../tx_words.h
+	$(CC) $(CFLAGS) -I$(dir $<).. -Wshadow -o $@ $<
+
+run-boards:: d890uvTxWordTest
+	./d890uvTxWordTest
+
 # TEST ONLY: the headset microphone choices and the record of the last headset over (mic_test.h)
 TESTS   += d890uvMicTest
 d890uvMicTest: $(HERE)d890uvMicTest.c $(HERE)../mic_test.h $(HERE)../mux_lines.h $(ROOT)/hal/hal_mic_test.h

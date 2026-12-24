@@ -65,6 +65,7 @@
 #endif
 
 #include "mux_lines.h"
+#include "tx_words.h"
 #if CONFIG_BT_MIC_TEST
 #include "mic_test.h"
 #endif
@@ -954,7 +955,6 @@ static void audio(bool on);
 #define AIR_DRIVE_STEP	0x0200u
 // The drive's low byte above calibration that evens the sidebands (mask E) and the symbol levels
 #define AIR_DRIVE_FINE	110u
-#define R19_TX		0x03A5u		// the analog mode's 0x19 with bit 2 set
 static bool keyed;
 #if CONFIG_APRS_RX
 // The option board decodes chip 0's audio output. Full deviation tones read as noise long enough to close the squelch
@@ -1401,7 +1401,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 
 	air_drive = (uint16_t)((air_drive & 0xFF00u) | (fine > 0xFFu ? 0xFFu : fine));
 	wx4818n_tx_drive(c, air && drive != 0 ? air_drive : drive, lvl);
-	rfbus_write(c->bus, 0x19, R19_TX);
+	rfbus_write(c->bus, 0x19, d890uv_r19_tx(mode == RADIO_MODE_FM));
 	rfbus_write(c->bus, WX4818N_REG_OUT, r5c(hz));
 	tx_wide = wide && !air;
 	tx_dcs = tone == WX4818N_TONE_DCS || tone == WX4818N_TONE_DCS_INV;
@@ -1518,7 +1518,8 @@ bool d890uv_line_in(bool on)
 	// The chip's input gain with it: off air, a 1750 Hz tone at peak 100 deviated 636 Hz under the microphone's words
 	// and 1.84 kHz under the line words. 0x10 keeps the line word to the over's end: its gain settles over hundreds
 	// of ms, so the wide microphone word between DTMF digits held each next 150 ms digit near 890 Hz instead of 1440.
-	// 0x19 stays the transmit word (bit 2 set from the key-up)
+	// 0x19 stays the transmit word from the key-up (tx_words.h: FM mode's has bit 2 clear; the tones were measured with
+	// it set, and are not measured without)
 	static const wx4818n_line_t line = { 0 };
 	wx4818n_line_in(&wx[0], on, &line);
 	// PB9's tones through the narrow pair on any channel: the wide pair compressed DTMF to about 880 Hz at 25 kHz
