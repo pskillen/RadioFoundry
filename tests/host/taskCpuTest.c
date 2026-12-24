@@ -121,7 +121,7 @@ int main(void)
 	task_count = TASK_STACK_MAX + 1;
 	timer += 1;
 	for (unsigned i = 0; i < task_count; i++) {
-		snprintf(tasks[i].name, sizeof(tasks[i].name), "long_task%02u", i);
+		snprintf(tasks[i].name, sizeof(tasks[i].name), "long_task%02u", i % 100u);
 		tasks[i].cycles = UINT32_MAX;
 		tasks[i].id = 10 + i;
 		tasks[i].state = eReady;
