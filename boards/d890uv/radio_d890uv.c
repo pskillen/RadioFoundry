@@ -64,24 +64,11 @@
 #include "debuglink/dl_fmt.h"
 #endif
 
+#include "mux_lines.h"
+
 #define N_OF(t)		(sizeof(t) / sizeof((t)[0]))
 #define MHZ_300		300000000u
 #define INIT_HZ		436108040u	// where a chip sits until its first channel
-
-// The analog path switch states (PA1, PE0, PD2, PD1, PD0). The radio's default is state 5. PD1 takes PB9's PWM into
-// the modulator (a tone on PB9 is heard off air in states 2 and 3, not in 0, 1, 4 or 5). PD1 with PD0 also take the
-// baseband's modulation there: a DMR call is decoded off air in states 3, 6 and 7, none of its voice bursts in 0, 5 or
-// with PE0 alone. State 6 is the one that also connects the microphone.
-// PE0 low connects the microphone to the baseband's microphone input (PD0 low; state 6, and lines 0x00, 0x04, 0x10,
-// 0x14): voice there reads 20-390 rms of 32768 in its 8 kHz samples, at idle and in a DMR call alike. PE0 high leaves
-// the input quiet (rms 2-6, states 0, 1, 2, 5 and 7); PE0 low with PD0 high gives full-scale white noise (states 3 and 4). A plug in the accessory
-// jack cuts the microphone off in every state. FM voice goes the DMR way too: the microphone into the baseband, its
-// codec's line output into the modulator (state 6, d890uv_modem_fm_tx); no state connects the microphone directly
-static const uint8_t mux_states[8] = { 0x0C, 0x1C, 0x0A, 0x03, 0x01, 0x0C, 0x02, 0x0B };
-#define MUX_DEFAULT	5u
-#define MUX_DMR_RX	5u	// DMR receive: the default, the baseband's microphone input connected
-#define MUX_DMR_TX	6u	// DMR and air transmit: the baseband's modulation and PB9 in, the microphone connected (PE0 low, PD1)
-#define MUX_TX_TAP	2u	// PB9 alone into the modulator, the microphone off the baseband (PE0 high): APRS's tones and FM's tones
 
 // ---- The RF bus ----
 
@@ -531,21 +518,31 @@ void d890uv_led(uint8_t which, bool on)
 	}
 }
 
-// A Bluetooth hands-free path (d890uv_bt_route): PA1 takes the option board's audio, in every state, and the speaker
-// plays only with local set. Written from the input task, read here
+// A Bluetooth hands-free path (d890uv_bt_route): PA1 takes the option board's audio and the speaker plays only with
+// local set; in voice transmit the module's microphone has lines of its own (mux_lines.h). Written from the input task,
+// read here
 static volatile uint8_t bt_path;	// BT_ROUTE_*, 0 none
 static volatile bool bt_local;
 static uint8_t mux_now = MUX_DEFAULT;
 
-static void mux_set(uint8_t state)
+// The lines of mux_now with the route as it is. Whole, so a change of route between two tasks' writes leaves none of
+// the other's
+static void mux_write(void)
 {
-	uint8_t v = mux_states[state];
-	mux_now = state;
-	mcu_pin_write(PIN_MUX_A1, (v & 0x10u) != 0 || bt_path != 0u);
+	uint32_t lock = d890uv_rf_lock();
+	uint8_t v = d890uv_mux_lines(mux_now, bt_path, MUX_BT_MIC);
+	mcu_pin_write(PIN_MUX_A1, (v & MUX_LINE_PA1) != 0);
 	mcu_pin_write(PIN_MUX_E0, (v & 0x08u) != 0);
 	mcu_pin_write(PIN_MUX_D2, (v & 0x04u) != 0);
 	mcu_pin_write(PIN_MUX_D1, (v & 0x02u) != 0);
 	mcu_pin_write(PIN_MUX_D0, (v & 0x01u) != 0);
+	d890uv_rf_unlock(lock);
+}
+
+static void mux_set(uint8_t state)
+{
+	mux_now = state;
+	mux_write();
 }
 
 // ---- The speaker level device (7-bit 0x2E on the I2C pins): one byte at register 0, 0 = silent ----
@@ -884,7 +881,6 @@ static bool rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
 static void beep_tone(uint16_t hz, uint8_t level);
 static void audio(bool on);
 
-#define MUX_TX_MIC	6u	// FM voice: the baseband's line output (the microphone through its codec) in
 // FM voice: the microphone's input words by bandwidth (0x10; 0x11 and 0x18 the same for both), the hardware's own.
 // A wide channel also opens the compander pair (0x1A/0x1B) and doubles the sub-audio level; the bandwidth word
 // (0x48) stays
@@ -1939,13 +1935,14 @@ uint8_t d890uv_bt_radio_audio(void)
 	return keyed ? BT_RADIO_TX : rx_audio ? BT_RADIO_RX : BT_RADIO_IDLE;
 }
 
-// From the input task: two pins, in a critical section so the radio task's own writes of them see the new path
+// From the input task: the switch's lines and the amplifier, in a critical section so the radio task's own writes of
+// them see the new path. Before the key-up or after it: mux_write() takes the route as it stands
 void d890uv_bt_route(uint8_t path, bool local)
 {
 	taskENTER_CRITICAL();
 	bt_path = path;
 	bt_local = local;
-	mcu_pin_write(PIN_MUX_A1, (mux_states[mux_now] & 0x10u) != 0 || path != 0u);
+	mux_write();
 	mcu_pin_write(PIN_SPK_AMP, spk_amp());
 	taskEXIT_CRITICAL();
 }
