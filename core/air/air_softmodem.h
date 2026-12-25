@@ -40,6 +40,11 @@
 #ifndef AIR_SOFTMODEM_NXDN_RX
 #define AIR_SOFTMODEM_NXDN_RX	0
 #endif
+// The filter's history outside the state, in the CPU's own RAM (62 bytes): for a board whose modem engine lends the state
+// too little room. One receiver at a time then
+#ifndef AIR_SOFTMODEM_NXDN_APART
+#define AIR_SOFTMODEM_NXDN_APART	0
+#endif
 // An 8-symbol pattern's own gate: its signs kept as the samples come, one compare to rule it out. M17's are the only ones
 // that short. Without it (about 0.4 KB) such a pattern takes the general sign gate, which finds the same syncs more slowly
 #ifndef AIR_SOFTMODEM_SHORT_SYNC
@@ -155,7 +160,7 @@ typedef struct {
 	uint16_t pos;				// the next filtered sample's place between two input samples, in 1/den
 	uint8_t slope_n;			// ... which doubles each time this wraps (256 samples), to 2^10
 	// The receive filter (an integrate and dump over box samples, or NXDN's, fir) and its output, the line
-#if AIR_SOFTMODEM_NXDN_RX
+#if AIR_SOFTMODEM_NXDN_RX && !AIR_SOFTMODEM_NXDN_APART
 	int16_t sum[AIR_SOFTMODEM_NXDN_TAPS];	// the box's samples, or the filter's: the newest at sum_at - 1
 #else
 	int16_t sum[AIR_SOFTMODEM_SPS];
@@ -164,9 +169,6 @@ typedef struct {
 						// less its line value, x8 line units
 	int32_t acc;
 	uint8_t sum_at, box;		// box: the samples summed, 1 with the filter (its output is the level)
-#if AIR_SOFTMODEM_NXDN_RX
-	bool fir;
-#endif
 	int8_t line[AIR_SOFTMODEM_LINE];	// line units (16 per symbol level at nominal), a ring: the newest at line_at - 1
 	uint8_t line_at;
 	uint8_t line_n;				// valid samples in it (saturates)

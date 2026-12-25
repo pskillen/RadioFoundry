@@ -329,7 +329,7 @@ its CRC and frame whitening against the clauses. The NXDN Scrambler uses the pub
 | CRC register form (the bit order of the remainder on air) | highest register bit first, as figure 4.5-10 draws it | 4.5.3, 4.5.4 |
 | Encoder start state | zero | 4.5.3 |
 | What a 9600 bit/s call's FACCH1 frames carry | the VCALL again | TS 1-B 4.1.2.1 |
-| The receive filter | where a board turns on `AIR_SOFTMODEM_NXDN_RX` ([air-interface.md](air-interface.md) 6), the soft modem filters with root raised cosine times the inverse shaper, fitted for the 3.4 pulse; elsewhere, and in `nxdntool mod`, a short integrate and dump. A transmitter with root raised cosine alone (the 3.4 shaper left out) leaves the filter about 17% of a level of interference (rms), against 8% for the integrate and dump | 3.4, 3.5 |
+| The receive filter | where a board turns on `AIR_SOFTMODEM_NXDN_RX` ([air-interface.md](air-interface.md) 6) (with `AIR_SOFTMODEM_NXDN_APART`, its history outside the soft modem's state), the soft modem filters with root raised cosine times the inverse shaper, fitted for the 3.4 pulse; elsewhere, and in `nxdntool mod`, a short integrate and dump. A transmitter with root raised cosine alone (the 3.4 shaper left out) leaves the filter about 17% of a level of interference (rms), against 8% for the integrate and dump | 3.4, 3.5 |
 | A 6.25 kHz channel | radios set 12.5 kHz; whether a board's filter can do 6.25 is per board | table 2.3-1 |
 | A short sync | one wrong symbol in a header's FSW makes the framer miss the header (10 symbols, the fit's limit); the call is joined late at the next superframe | 5.3.1.2 |
 | Unit ID range | 1 to 65519 (the top IDs are special) | TS 1-B |

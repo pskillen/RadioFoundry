@@ -112,6 +112,13 @@ _Static_assert(TWO_K * SPS <= EMIT_AT, "the symbols ahead are in the line when o
 
 #if AIR_SOFTMODEM_NXDN_RX
 #define NXDN_TAPS	AIR_SOFTMODEM_NXDN_TAPS
+#define FIR(m)		((m)->box == 1)		// the filter runs (rx_open): no box is that short
+#if AIR_SOFTMODEM_NXDN_APART
+static int16_t nxdn_hist[NXDN_TAPS] RFOUNDRY_CPU_RAM;
+#define HIST(m)		nxdn_hist
+#else
+#define HIST(m)		((m)->sum)
+#endif
 // NXDN's receive filter at five samples a symbol, Q14, summing to 16384 (a held level passes as it is). TS 1-A 3.5 gives
 // root raised cosine 0.2 times the inverse of the transmit shaper; these taps are the least squares fit, over 31
 // taps, of that pair's aim: the transmit pulse (3.4) through them crosses zero at every other symbol. With 3.4's pulse
@@ -332,6 +339,9 @@ void air_softmodem_rx_reset(air_softmodem_t *m)
 	memset(m->in, 0, sizeof m->in);
 	memset(m->eq_in, 0, sizeof m->eq_in);
 	memset(m->sum, 0, sizeof m->sum);
+#if AIR_SOFTMODEM_NXDN_RX && AIR_SOFTMODEM_NXDN_APART
+	memset(nxdn_hist, 0, sizeof nxdn_hist);
+#endif
 	m->acc = 0;
 	m->in_at = m->sum_at = 0;
 	m->pos = 0;
@@ -389,9 +399,12 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 	m->box = (p->shape == AIR_SHAPE_C4FM || p->shape == AIR_SHAPE_NRZ || p->shape == AIR_SHAPE_HDQPSK) ? SPS : 3;
 #if AIR_SOFTMODEM_NXDN_RX
 	// NXDN's pulse gets its own filter, which gives the level itself
-	m->fir = p->shape == AIR_SHAPE_RRC && p->shape_param == 20 && p->shaper;
-	if (m->fir)
+	if (p->shape == AIR_SHAPE_RRC && p->shape_param == 20 && p->shaper) {
 		m->box = 1;
+#if AIR_SOFTMODEM_NXDN_APART
+		memset(nxdn_hist, 0, sizeof nxdn_hist);
+#endif
+	}
 #endif
 	if (leak) {
 		m->leak = leak;
@@ -1626,7 +1639,7 @@ SM_HOT void air_softmodem_rx(air_softmodem_t *m, const int16_t *samples, uint16_
 	// From the newest input sample back to the newest filtered one: the interpolator's 47.5 / 12 input samples
 	// (less the phase, below), half the receive filter and the equalizer's time 0
 #if AIR_SOFTMODEM_NXDN_RX
-	unsigned span = m->fir ? AIR_SOFTMODEM_NXDN_TAPS : m->box;
+	unsigned span = FIR(m) ? AIR_SOFTMODEM_NXDN_TAPS : m->box;
 #else
 	unsigned span = m->box;
 #endif
@@ -1753,9 +1766,9 @@ SM_HOT void air_softmodem_rx(air_softmodem_t *m, const int16_t *samples, uint16_
 			AIR_RX_ADD(filter_macs, TAPS);
 
 #if AIR_SOFTMODEM_NXDN_RX
-			if (m->fir) {
-				m->sum[sa] = (int16_t)y;
-				m->acc = nxdn_filter(m->sum, sa);
+			if (FIR(m)) {
+				HIST(m)[sa] = (int16_t)y;
+				m->acc = nxdn_filter(HIST(m), sa);
 				m->sum_at = (uint8_t)(sa + 1 == NXDN_TAPS ? 0 : sa + 1);
 			} else
 #endif
