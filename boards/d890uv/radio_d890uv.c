@@ -133,10 +133,10 @@ static bool chip_ok[2];
 
 #define STEPS_40 { 0x40, 0x70E6 }, { 0x40, 0x60FF }, { 0x40, 0x50F4 }, { 0x40, 0x40E8 }, { 0x40, 0x30DC }, \
 		 { 0x40, 0x20CD }, { 0x40, 0x10C3 }, { 0x40, 0x00B9 }
-// 0x44 low nibble: the receive voice gain, about 0.5 dB a step. FM matches the digital modes; wide sits lower for
-// its doubled deviation
+// 0x44 low nibble: the receive voice gain, about 0.5 dB a step. Narrow FM takes the lowest: at 0x149F it was far louder
+// than the digital modes on one radio, too loud at volume 1. Wide keeps its word: its level isn't measured
 #define R44_RX		0x1490u
-#define R44_FM_NARROW	0x149Fu
+#define R44_FM_NARROW	0x1490u
 #define R44_FM_WIDE	0x1491u
 #define TRX_PRE { 0x41, 0x711A }, { 0x42, 0x4A61 }, { 0x44, R44_RX }, { 0x45, 0x8874 }, { 0x46, 0x006E }
 static const rfbus_regval_t trx_pre[] = { STEPS_40, TRX_PRE };
