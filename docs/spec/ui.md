@@ -838,6 +838,8 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
 - Soft modem offset (Advanced, just above Freq trim) is shown only on a radio whose board has `hal_radio_t.air_tx_shift`
   (`UI_FEAT_AIR_SHIFT`). A number row in Hz, signed ("+610 Hz", "0 Hz", "-90 Hz"), 10 Hz a step, the board's own
   value by default (radio-features.md 6.1.1).
+- FM speaker (Sound, the last row) is shown only on a radio whose board has `hal_radio_t.fm_rx_level`
+  (`UI_FEAT_FM_SPK`): Normal, Lower or Lowest (radio-features.md 6.1.2).
 - Voice prompts are dimmed ("Voice prompts aren't built yet: no recorded speech").
 - Theme switches the color palette (dark, light, high contrast, night). Night is four shades of pure red on black
   (red 255, 176, 112, 56; green and blue 0), for eyes adapted to the dark: the meanings other themes give hues take

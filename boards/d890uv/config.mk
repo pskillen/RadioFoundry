@@ -15,6 +15,7 @@ BOARD_NOT_WRITTEN += REF_TRIM	# the reference oscillator trim (hal_radio_t.ref_t
 BOARD_NOT_WRITTEN += SPEAKER_SELECT	# the speaker microphone's own speaker path (hal_radio_t.speaker_select)
 BOARD_NOT_WRITTEN += THERMAL	# no MCU die sensor (TEMP_KIND_MCU in board_t.temp) is written for this radio
 BOARD_REQUIRED := FM
+BOARD_FM_SPK_LEVEL := y	# narrow FM reaches the speaker louder than the baseband's voice (radio_d890uv.c fm_rx_level)
 # Beeps: a tone on PB9 through the radio's tone hook (radio_d890uv.c beep_tone()). The MCU has no PCM path of its
 # own: the baseband sends the microphone's PCM to the P25 voice codec (BOARD_MODEM_PCM, modem-sct.md 7.3), the codec
 # on a task of its own; between transmissions the baseband plays the codec's blocks on the speaker (pcm_play_io)

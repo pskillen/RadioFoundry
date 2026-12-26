@@ -2217,6 +2217,8 @@ static const hal_hwopt_t sim_hwopts[] = {
 static bool ref_trim;
 // An air carrier shift (Settings > Advanced > Soft modem offset) only with the "airshift" token, its board value 610 Hz
 static bool air_shift_radio;
+// Narrow FM's speaker level (Settings > Sound > FM speaker) only with the "fmspk" token
+static bool fm_spk_radio;
 // A volume knob the MCU reads (Settings > Key lock > Knob when locked) only with a "knob:<percent>" token
 static bool knob_radio;
 static bool vol_held;		// ui_svc_volume_hold: the radio ignores the volume knob
@@ -2224,6 +2226,7 @@ uint32_t ui_svc_features(void)
 {
 	return 0xFFFFFFFFu & ~(no_sms ? UI_FEAT_SMS : 0) & ~(soft_volume ? 0 : UI_FEAT_VOLUME) & ~(bcast_rx ? 0 : UI_FEAT_BCAST) &
 	       ~(ref_trim ? 0 : UI_FEAT_REF_TRIM) & ~(air_shift_radio ? 0 : UI_FEAT_AIR_SHIFT) &
+	       ~(fm_spk_radio ? 0 : UI_FEAT_FM_SPK) &
 	       ~(knob_radio ? 0 : UI_FEAT_VOLUME_KNOB) & ~(p25_radio ? 0 : UI_FEAT_P25) &
 	       ~(nxdn_radio ? 0 : UI_FEAT_NXDN) & ~(ysf_radio ? 0 : UI_FEAT_YSF) & ~(m17_radio ? 0 : UI_FEAT_M17) &
 	       ~(dpmr_radio ? 0 : UI_FEAT_DPMR) &
@@ -3828,6 +3831,8 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	board.radio = NULL;
 	ref_trim = false;
 	air_shift_radio = false;
+	fm_spk_radio = false;
+	ui_svc_setting_set(UI_SET_FM_SPK, 0);
 	knob_radio = false;
 	vol_held = false;
 	ui_svc_setting_set(UI_SET_KNOB_WHEN_LOCKED, 1);
@@ -5554,6 +5559,10 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 	if (strcmp(t, "trim") == 0) {		// this radio has a reference trim (hal_radio_t.ref_trim)
 		ref_trim = true;
+		return true;
+	}
+	if (strcmp(t, "fmspk") == 0) {		// this radio has a narrow FM speaker level (hal_radio_t.fm_rx_level)
+		fm_spk_radio = true;
 		return true;
 	}
 	if (strcmp(t, "airshift") == 0) {	// this radio has an air carrier shift (hal_radio_t.air_tx_shift)

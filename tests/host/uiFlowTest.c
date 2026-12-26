@@ -1013,6 +1013,12 @@ static const flow_t flows[] = {
 	{ "S freq trim: past 10.0 ppm is refused", "trim ok 7 up ok up ok 1 0", "1", "toast=Up_to_10.0", 1, false },
 	{ "S freq trim: OK leaves", "trim ok 7 up ok up ok", "ok", "screen=group shows=Freq_trim", 1, false },
 	{ "S no freq trim without the hook", "", "ok 7 up ok", "hides=Freq_trim", 4, false },
+#if CONFIG_FM_SPK_LEVEL
+	// Settings > Sound > FM speaker, the last row there: normal until set, hidden without the board's hook
+	{ "S FM speaker reads Normal", "fmspk", "ok 7 ok up", "shows=FM_speaker focusvalue=Normal", 4, false },
+	{ "S FM speaker: Lower", "fmspk ok 7 ok up", "ok down ok", "focusvalue=Lower", 3, false },
+	{ "S no FM speaker without the hook", "", "ok 7 ok up", "hides=FM_speaker", 4, false },
+#endif
 #if CONFIG_AIR_TX_SHIFT
 	// Settings > Advanced > Soft modem offset (radio-features.md 6.1.1): the last row here (no Freq trim), signed, the
 	// board's 610 Hz by default, 10 Hz a press, digits typed, 0 a shift of nothing

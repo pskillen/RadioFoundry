@@ -823,6 +823,19 @@ static bool host_level_set;		// what the chip has: the radio task writes the wor
 #endif
 #define R30_FM_HOST_OFF	0x0010u
 
+#if CONFIG_FM_SPK_LEVEL
+// Settings > Sound > FM speaker. Lower clears 0x30 bit 4 (its own share isn't measured); lowest takes the 0x48 wide word
+// too: with 0x44 at its lowest those are the host session's words, about 14 dB below the default
+static volatile uint8_t fm_level;	// set by any task (fm_rx_level)
+static uint8_t fm_level_set;		// what the chip has: the radio task writes the words (status)
+static bool fm_r30_low;			// 0x30 holds a lower level's word: a transmission puts FM's own back
+
+static void fm_rx_level(uint8_t level)
+{
+	fm_level = level <= 2u ? level : 0u;
+}
+#endif
+
 static void fm_rx_words(wx4818n_t *c, bool wide)
 {
 	bool h = host_level;	// one value for all three words
@@ -832,6 +845,15 @@ static void fm_rx_words(wx4818n_t *c, bool wide)
 	rfbus_write(c->bus, 0x48, h ? WX4818N_R48_WIDE : WX4818N_R48_NARROW);
 	wx4818n_enables(c, (wide ? R30_FM_WIDE : R30_FM_NARROW) & (h ? ~R30_FM_HOST_OFF : 0xFFFFu));
 	rfbus_write(c->bus, 0x44, h ? R44_RX : wide ? R44_FM_WIDE : R44_FM_NARROW);
+#if CONFIG_FM_SPK_LEVEL
+	uint8_t l = fm_level;
+	fm_level_set = l;
+	fm_r30_low = l != 0u && !h && !wide;
+	if (fm_r30_low) {
+		wx4818n_enables(c, R30_FM_NARROW & ~R30_FM_HOST_OFF);
+		rfbus_write(c->bus, 0x48, l > 1u ? WX4818N_R48_WIDE : WX4818N_R48_NARROW);
+	}
+#endif
 }
 
 static bool rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
@@ -860,6 +882,9 @@ static bool rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
 		rfbus_write(c->bus, 0x48, digital || wide ? WX4818N_R48_DIGITAL : WX4818N_R48_NARROW);
 		wx4818n_enables(c, R30_SETUP);
 		rfbus_write(c->bus, 0x44, R44_RX);
+#if CONFIG_FM_SPK_LEVEL
+		fm_r30_low = false;
+#endif
 	}
 	wx4818n_compander(c, false, false);
 	// FM takes the full band set on both bandwidths; the narrow set (0x43 0x1A4A, 0x49 0x7036) is a narrow digital
@@ -1331,6 +1356,12 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 	wx4818n_tx_words(words, hz, tone != WX4818N_TONE_CTCSS, &drive, &lvl);
 	d890uv_rf_safe();
 	wx4818n_run(c, WX4818N_RUN_OFF);
+#if CONFIG_FM_SPK_LEVEL
+	if (fm_r30_low) {	// the speaker level is the receiver's alone; rx() applies it again
+		wx4818n_enables(c, R30_FM_NARROW);
+		fm_r30_low = false;
+	}
+#endif
 	tx_lines(c, uhf);
 	// An air session's encoder needs the microphone, which only state 6 connects (d890uv_modem_air_tx)
 	mux_set(air ? MUX_DMR_TX : MUX_TX_MIC);
@@ -1672,6 +1703,11 @@ static void status(radio_status_t *st)
 #if CONFIG_NET_USRP
 	// A host audio session's start or end, on this task: the stream task never writes the chip
 	if (host_level_set != host_level && chip_ok[0] && tuned && !keyed && mode == RADIO_MODE_FM) {
+		fm_rx_words(&wx[0], rx_bw == RADIO_BW_25K);
+	}
+#endif
+#if CONFIG_FM_SPK_LEVEL
+	if (fm_level_set != fm_level && chip_ok[0] && tuned && !keyed && mode == RADIO_MODE_FM) {
 		fm_rx_words(&wx[0], rx_bw == RADIO_BW_25K);
 	}
 #endif
@@ -2091,6 +2127,9 @@ const hal_radio_t d890uv_radio = {
 #if CONFIG_AIR_TX_SHIFT
 	.air_tx_shift = air_tx_shift,
 	.air_tx_shift_hz = AIR_TX_SHIFT_HZ,
+#endif
+#if CONFIG_FM_SPK_LEVEL
+	.fm_rx_level = fm_rx_level,
 #endif
 	.beep_lead_ms = BEEP_LEAD_MS,
 	.dmr_tx_deaf = true,	// chip 0 stays in transmit for the whole keying (dmr_tx)

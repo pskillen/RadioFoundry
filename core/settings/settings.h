@@ -268,7 +268,8 @@ typedef struct {
 	int16_t air_shift_adj_hz;
 	uint8_t bt_flags2;		// Bluetooth: which speaker and microphone (core/bt/bt.h BT_FLAG2_*; was reserved12[0]:
 					// an older record reads the headset's)
-	uint8_t reserved12;
+	uint8_t fm_spk;			// Settings > Sound > FM speaker: 0 normal, 1 lower, 2 lowest, anything else read as 0
+					// (settings_fm_spk; was reserved12: an older record reads 0)
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
@@ -296,6 +297,8 @@ typedef struct {
 // Zone shares are accepted unless the user turned them off: 0 (a record from before, or never set) and the old Ask
 // (1) both accept
 static inline bool settings_zs_accept_of(uint8_t zs_offers) { return zs_offers != SETTINGS_ZS_OFF; }
+// Narrow FM's speaker level (hal_radio_t.fm_rx_level), a value from other firmware read as normal
+static inline uint8_t settings_fm_spk_of(uint8_t v) { return v <= 2u ? v : 0u; }
 static inline bool settings_zs_accept(const settings_t *s) { return settings_zs_accept_of(s->zs_offers); }
 
 // The DMR VFO's talk target (docs/spec/settings-store.md 3): a 24-bit ID and a private call flag, packed into bytes

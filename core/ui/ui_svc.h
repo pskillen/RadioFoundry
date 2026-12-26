@@ -74,6 +74,7 @@ uint8_t ui_svc_channel_system(void);
 #define UI_FEAT_M17_PACKET	(1u << 27)	// M17 packet receive enabled and supported by the board
 #define UI_FEAT_AIR_SHIFT	(1u << 28)	// an air carrier shift (hal_radio_t.air_tx_shift, radio/air_shift.h): Soft modem offset
 #define UI_FEAT_DPMR		(1u << 29)	// dPMR on this board (CONFIG_DPMR, radio_dpmr_fits): the same
+#define UI_FEAT_FM_SPK		(1u << 30)	// narrow FM's speaker level (hal_radio_t.fm_rx_level): its Sound row
 uint32_t ui_svc_features(void);
 // The parts of it each package reports (ui_svc_features ORs them): dmr-voice / radio core, dmr-data, storage-cps,
 // radio-features
@@ -583,6 +584,9 @@ typedef enum {
 	// A soft-modem transmission's carrier shift, Hz -2000..+3000 in 10 Hz steps, the board's own by default (Settings >
 	// Advanced > Soft modem offset, UI_FEAT_AIR_SHIFT, CONFIG_AIR_TX_SHIFT; settings_t.air_shift_adj_hz, radio/air_shift.h)
 	UI_SET_AIR_SHIFT,
+	// Narrow FM's speaker level: 0 normal, 1 lower, 2 lowest (Settings > Sound > FM speaker, UI_FEAT_FM_SPK,
+	// CONFIG_FM_SPK_LEVEL; settings_t.fm_spk, hal_radio_t.fm_rx_level)
+	UI_SET_FM_SPK,
 	UI_SET_COUNT
 } ui_setting_t;
 

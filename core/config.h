@@ -368,6 +368,11 @@
 #ifndef CONFIG_SYNTH_LOCK
 #define CONFIG_SYNTH_LOCK		CONFIG_RX_EXT
 #endif
+// FM_SPK_LEVEL: Settings > Sound > FM speaker, narrow FM's receive level (hal_radio_t.fm_rx_level). Not a setting:
+// derived in config/features.mk (a board with BOARD_FM_SPK_LEVEL); on here for the host tests
+#ifndef CONFIG_FM_SPK_LEVEL
+#define CONFIG_FM_SPK_LEVEL		1
+#endif
 #ifndef CONFIG_APRS
 #define CONFIG_APRS			CONFIG_FM
 #endif

@@ -1130,6 +1130,17 @@ frequency error belongs in Freq trim, which moves every mode.
 The value is found on the bench: measure an air carrier against an FM carrier on the same channel (an SDR, a service
 monitor) and move the shift by the difference, up when the air carrier is low.
 
+### 6.1.2 FM speaker
+
+Settings > Sound > FM speaker: Normal, Lower or Lowest, how loud a narrow (12.5 kHz) FM channel plays against the
+digital modes, on a board whose receiver reaches the speaker without passing the baseband that sets their level
+(`hal_radio_t.fm_rx_level`, `BOARD_FM_SPK_LEVEL`, `UI_FEAT_FM_SPK`). Normal is the board's own level, and what an older
+record and a factory reset read (`settings_t.fm_spk`). The board applies a change within one status poll, without
+retuning, and puts its own words back for a transmission. Wide FM, the digital modes, broadcast FM and beeps never take
+it. Whatever else listens to the receiver's audio (the option board's APRS decoder, a Bluetooth headset) gets the lower
+level too. The steps change the receiver's own words, so the noise reading the squelch uses and the CTCSS and DCS
+decoder have to be checked on the radio at each step.
+
 ### 6.2 Receive past the band table (CONFIG_RX_EXT)
 
 A board may list receive-only ranges past its rated bands: the last `board_t.rx_ext_count` entries of `bands`, with

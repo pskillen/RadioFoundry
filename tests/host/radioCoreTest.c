@@ -194,6 +194,8 @@ static int16_t ref_trim_ppb = 1;	// ref_trim: the last trim (1: never called)
 static bool r_ref_trim(int16_t ppb) { ref_trim_ppb = ppb; return true; }
 static int32_t air_shift_hz = INT32_MIN;	// air_tx_shift: the last shift (INT32_MIN: never called)
 static void r_air_tx_shift(int32_t hz) { air_shift_hz = hz; }
+static int fm_level = -1;	// fm_rx_level: the last level (-1: never called)
+static void r_fm_rx_level(uint8_t level) { fm_level = level; }
 static bool (*direct_q)(void);	// hal_radio_t.dmr_direct_query: what the board asks as it keys a burst
 static void r_dmr_direct_query(bool (*q)(void)) { direct_q = q; }
 static int direct_now(void) { return direct_q != NULL ? direct_q() : -1; }	// the board's answer at a burst now
@@ -209,6 +211,7 @@ static hal_radio_t fake_radio = { .init = r_init, .set_mode = r_set_mode, .rx = 
 					.status = r_status, .audio = r_audio, .tx_tone = r_tx_tone,
 					.tx_tone_key = r_tx_tone_key, .tx_dtmf = r_tx_dtmf, .ref_trim = r_ref_trim,
 					.air_tx_shift = r_air_tx_shift, .air_tx_shift_hz = 610,
+	.fm_rx_level = r_fm_rx_level,
 					.dmr_direct_query = r_dmr_direct_query };
 
 // (fake_radio.volume is set by test_soft_volume only)
@@ -6274,6 +6277,20 @@ static void test_ui_glue(void)
 	CHECK(sv.air_shift_adj_hz == 0);
 #else
 	CHECK(!(ui_svc_feat_radio() & UI_FEAT_AIR_SHIFT));
+#endif
+#if CONFIG_FM_SPK_LEVEL
+	// The FM speaker level: normal in an untouched record and for a byte of other firmware's, stored, handed to the board
+	CHECK(ui_svc_feat_radio() & UI_FEAT_FM_SPK);
+	CHECK(ui_svc_setting_get(UI_SET_FM_SPK) == 0);
+	CHECK(ui_svc_setting_set(UI_SET_FM_SPK, 2) && ui_svc_setting_get(UI_SET_FM_SPK) == 2);
+	settings_read(&sv);
+	CHECK(sv.fm_spk == 2);
+	ui_svc_apply(UI_SET_FM_SPK, ui_svc_setting_get(UI_SET_FM_SPK));
+	CHECK(fm_level == 2);
+	settings_begin()->fm_spk = 0x7Bu;
+	settings_end(hal_millis());
+	CHECK(ui_svc_setting_get(UI_SET_FM_SPK) == 0);
+	CHECK(ui_svc_setting_set(UI_SET_FM_SPK, 0));
 #endif
 #if CONFIG_DUAL_WATCH
 	// Dual watch's B, and whether the watch ran and which channel was selected (it comes back at power on)

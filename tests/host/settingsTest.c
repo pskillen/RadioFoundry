@@ -1062,8 +1062,11 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, aes_mi_res), 408 },
 		{ offsetof(settings_t, air_shift_adj_hz), 412 },
 		{ offsetof(settings_t, bt_flags2), 414 },
+		{ offsetof(settings_t, fm_spk), 415 },
 	};
 	CHECK(sizeof(settings_t) == 416);
+	CHECK(settings_fm_spk_of(0) == 0 && settings_fm_spk_of(1) == 1 && settings_fm_spk_of(2) == 2);
+	CHECK(settings_fm_spk_of(3) == 0 && settings_fm_spk_of(0xFF) == 0);	// other firmware's byte: normal
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {
 		if (offs[i].got != offs[i].want) {
 			printf("FAIL settings_t field %u at %zu, layout 1 has it at %zu\n", i, offs[i].got, offs[i].want);

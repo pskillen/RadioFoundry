@@ -365,7 +365,7 @@ CONFIG_DPMR ?= n
 # interface, on with any air-framed mode (P25, NXDN, YSF, M17); IMBE the full-rate voice codec and its voice path, with P25 or YSF (VW); MBE2400 the 2400
 # bit/s MBE voice codec (core/mbe/mbe2400*, docs/spec/mbe-2400.md), compatible with D-STAR's voice frames, with the
 # first mode that uses it (none yet; the host tests build it); MBE the MBE core, with IMBE, MBE2400 or M17 voice
-$(foreach f,AIR IMBE MBE2400 MBE SYNTH_LOCK,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived \
+$(foreach f,AIR IMBE MBE2400 MBE SYNTH_LOCK FM_SPK_LEVEL,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(error CONFIG_$(f) is derived \
 	from CONFIG_P25, CONFIG_NXDN, CONFIG_YSF, CONFIG_M17 and CONFIG_M17_VOICE ($(origin CONFIG_$(f))): set those instead)))
 CONFIG_AIR := $(if $(filter y,$(CONFIG_P25) $(CONFIG_NXDN) $(CONFIG_YSF) $(CONFIG_M17)),y,n)
 # A board with no PCM path from the MCU to its speaker (BOARD_NO_PCM := y in its config.mk) has nothing to play the
@@ -387,6 +387,12 @@ CONFIG_AIR_TX_SHIFT ?= $(CONFIG_AIR)
 CONFIG_SYNTH_LOCK := $(if $(filter y,$(BOARD_SYNTH_LOCK)),$(CONFIG_RX_EXT),n)
 ifneq ($(BOARD_SYNTH_LOCK),y)
 BOARD_UNSUPPORTED += SYNTH_LOCK	# the RF driver reports no lock (BOARD_SYNTH_LOCK)
+endif
+# Settings > Sound > FM speaker (hal_radio_t.fm_rx_level, docs/spec/radio-features.md 6.1.2): on a board whose receiver
+# plays narrow FM much louder than the digital modes (BOARD_FM_SPK_LEVEL := y in its config.mk)
+CONFIG_FM_SPK_LEVEL := $(if $(filter y,$(BOARD_FM_SPK_LEVEL)),y,n)
+ifneq ($(BOARD_FM_SPK_LEVEL),y)
+BOARD_UNSUPPORTED += FM_SPK_LEVEL	# no narrow FM receive level to set (BOARD_FM_SPK_LEVEL)
 endif
 # P25 trunked: the codec of its systems and channels (docs/spec/p25-codeplug.md 3), a control channel decoded and voice
 # channel grants followed, and where the system allows it registration, voice requests and transmit on the grant
@@ -695,4 +701,4 @@ CONFIG_DMR_DATA_CORE := $(if $(strip $(foreach f,DMR_SMS DMR_ARS DMR_LRRP DMR_SI
 # Derived: the position service (core/position) is built for the GPS and for everything that reports our position
 CONFIG_POSITION := $(if $(strip $(foreach f,GPS APRS DMR_LRRP DMR_GPS YSF CHANNEL_RANGE,$(call feature_on,$(f)))),y,n)
 
-FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE SYNTH_LOCK,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
+FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE SYNTH_LOCK FM_SPK_LEVEL,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))

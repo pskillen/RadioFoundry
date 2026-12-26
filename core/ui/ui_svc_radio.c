@@ -316,6 +316,9 @@ uint32_t ui_svc_feat_radio(void)
 	       (knob ? UI_FEAT_VOLUME_KNOB : 0) |
 	       (radio_bcast_capable() ? UI_FEAT_BCAST : 0) | (CONFIG_POSITION && board_has_gps() ? UI_FEAT_GPS : 0) |
 	       (ref_trim_available() ? UI_FEAT_REF_TRIM : 0) | (air_shift_available() ? UI_FEAT_AIR_SHIFT : 0) |
+#if CONFIG_FM_SPK_LEVEL
+	       (board.radio != NULL && board.radio->fm_rx_level != NULL ? UI_FEAT_FM_SPK : 0) |
+#endif
 	       (speaker_out_available() != 0 ? UI_FEAT_SPEAKER_SELECT : 0) |
 #if CONFIG_P25
 	       (radio_p25_fits() ? UI_FEAT_P25 : 0) |
@@ -594,6 +597,12 @@ void ui_svc_apply(uint8_t id, int32_t value)
 	case UI_SET_AIR_SHIFT:		// the board's air carrier shift, taken at the next air key-up (radio/air_shift.h)
 		radio_set_air_shift(value);
 		return;
+#if CONFIG_FM_SPK_LEVEL
+	case UI_SET_FM_SPK:		// narrow FM's speaker level: the board applies it on the radio task
+		if (board.radio != NULL && board.radio->fm_rx_level != NULL)
+			board.radio->fm_rx_level((uint8_t)value);
+		return;
+#endif
 #if CONFIG_SPEAKER_SELECT
 	case UI_SET_HANDSET_SPK:	// the hand microphone's speaker beside the radio's own (radio/speaker_out.h)
 		radio_set_speaker_out(value != 0 ? SPK_OUT_HANDSET : 0u);

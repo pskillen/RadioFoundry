@@ -4530,6 +4530,26 @@ msgid "Hand mic speaker"
 msgstr "麦克风扬声器"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FM_SPK"
+msgid "FM speaker"
+msgstr "FM扬声器"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_FM_SPK_NORMAL"
+msgid "Normal"
+msgstr "正常"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_FM_SPK_LOWER"
+msgid "Lower"
+msgstr "较低"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_FM_SPK_LOWEST"
+msgid "Lowest"
+msgstr "最低"
+
+#: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
 msgid "DMR start tone"
 msgstr "DMR 起始音"

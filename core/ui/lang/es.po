@@ -4528,6 +4528,26 @@ msgid "Hand mic speaker"
 msgstr "Altavoz del micro"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_FM_SPK"
+msgid "FM speaker"
+msgstr "Altavoz FM"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_FM_SPK_NORMAL"
+msgid "Normal"
+msgstr "Normal"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_FM_SPK_LOWER"
+msgid "Lower"
+msgstr "Más bajo"
+
+#: core/ui/ui_menus.c
+msgctxt "VALUE_FM_SPK_LOWEST"
+msgid "Lowest"
+msgstr "Mínimo"
+
+#: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"
 msgid "DMR start tone"
 msgstr "Tono de inicio DMR"
