@@ -42,7 +42,7 @@ is `tools/bringup.py list --radio <id>`.
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `fm` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | partial, needs re-run | partial, needs re-run | partial, needs re-run | fail | partial, needs re-run | partial, needs re-run | not recorded |
 | `ref_trim` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | not written | partial, needs re-run | not recorded |
-| `air_tx_shift` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
+| `air_tx_shift` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
 | `speaker_select` | ✕ | ✕ | ✕ | not recorded | ✕ | ✕ | ✕ | ✕ | ✕ | not written | ✕ | ✕ |
 | `subtone` | pass (seed) | pass (seed) | pass (seed) | not recorded | pass (seed) | partial, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
 | `fm_tx_tones` | not recorded | pass (seed) | not recorded | not recorded | not written | partial, needs re-run | pass, needs re-run | partial, needs re-run | partial, needs re-run | pass, needs re-run | partial, needs re-run | not recorded |
@@ -59,7 +59,7 @@ is `tools/bringup.py list --radio <id>`.
 | `p25_phase2` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off | pass, needs re-run | not recorded | not recorded |
 | `nxdn` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | not recorded | partial, needs re-run | fail | partial, needs re-run | partial, needs re-run | not recorded |
 | `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded | pass, needs re-run | pass | not recorded | not recorded |
-| `dpmr` | not recorded | not recorded | off | off | off | off | off | off | off | not recorded | off | off |
+| `dpmr` | not recorded | not recorded | off | off | not written | off | off | off | off | not recorded | off | off |
 | `ysf` | not recorded | pass (seed) | not recorded | not recorded | not recorded | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded |
 | `m17` | off | off | off | off | not written | off | off | off | off | not recorded | off | off |
 | `m17_packet` | off | off | off | off | not written | off | off | off | off | not recorded | off | off |
@@ -138,7 +138,7 @@ is `tools/bringup.py list --radio <id>`.
 | `crash_screen` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | not recorded |
 | `crash_report` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | ✕ | not recorded |
 | `watchdog` | not recorded | not recorded | not recorded | not recorded | not recorded | partial, needs re-run | pass, needs re-run | pass, needs re-run | partial, needs re-run | pass | pass, needs re-run | not recorded |
-| `thermal` | not written | not recorded | not written | not written | not recorded | off | not written | not written | not written | not written | not written | not written |
+| `thermal` | not written | off | not written | not written | not recorded | off | not written | not written | not written | not written | not written | not written |
 | `support_info` | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | not recorded | not recorded | fail | fail | not recorded | not recorded |
 | `fault_trace` | not recorded | ✕ | not recorded | not recorded | ✕ | ✕ | ✕ | not recorded | off | off | not recorded | not recorded |
 | `usb_network` | ✕ | pass (seed) | ✕ | ✕ | not recorded | partial, needs re-run | pass, needs re-run | ✕ | off | not recorded | ✕ | ✕ |
@@ -302,7 +302,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `REF_TRIM` | ● | ● | ● | ● | ● | ● | ● | ● | ● | … | ● | ● |
 | `SPEAKER_SELECT` | ✕ | ✕ | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ✕ | … | ✕ | ✕ |
 | `VIBRATE` | ? | ✕ | ● | ✕ | ✕ | ✕ | ✕ | ? | ✕ | ✕ | ✕ | … |
-| `THERMAL` | … | ● | … | … | ● | ○ | … | … | … | … | … | … |
+| `THERMAL` | … | ○ | … | … | ● | ○ | … | … | … | … | … | … |
 | `BT` | ? | ✕ | ✕ | ? | ✕ | ✕ | ? | ? | ● | ● | ✕ | ? |
 | `BT_AUDIO` | … | ✕ | ✕ | … | ✕ | ✕ | … | ? | … | ● | ✕ | … |
 | `BT_HOSTLINK` | … | ✕ | ✕ | … | ✕ | ✕ | … | ? | ○ | ○ | ✕ | … |
@@ -335,14 +335,14 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `NXDN` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `NXDN_SCRAMBLER` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `YSF` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
-| `DPMR` | ● | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
+| `DPMR` | ● | ● | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `AIR_RX_ADAPT` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | `M17` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `M17_PACKET` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `M17_VOICE` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `M17_CONTACTS` | ○ | ○ | ○ | ○ | … | ○ | ○ | ○ | ○ | ● | ○ | ○ |
 | `M17_STATIC_CODEC` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
-| `AIR_TX_SHIFT` | ● | ● | ● | ● | ○ | ● | ● | ● | ● | ● | ● | ● |
+| `AIR_TX_SHIFT` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery | Supply | Battery | Battery | Battery |
 | Clock kept through power-off (board, no switch) | Yes | ? | Yes | ? | ? | ? | ? | ? | ? | ? | No (only while on) | Yes |
 <!-- end generated -->
