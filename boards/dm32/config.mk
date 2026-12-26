@@ -63,6 +63,6 @@ endif
 # Left out of tools/ci.sh's maximal configuration, which with YSF has room for Spanish and Italian only: French and
 # Portuguese (about 20 KB each) and Chinese (about 48 KB, 27 KB of it the glyphs). The maximal builds of the radios
 # with room still carry them. And dPMR (about 10 KB), on by default: the maximal image has no room for it
-MAXIMAL_SKIP := LANG_FR LANG_DEFAULT_FR LANG_PT LANG_DEFAULT_PT LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS DPMR
+MAXIMAL_SKIP := LANG_FR LANG_DEFAULT_FR LANG_PT LANG_DEFAULT_PT LANG_ZH LANG_DEFAULT_ZH DPMR
 # the RF driver reports a synthesizer without lock (fd6818_lock_lost): the lock watch, with RX_EXT
 BOARD_SYNTH_LOCK := y

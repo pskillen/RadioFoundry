@@ -57,7 +57,7 @@ command set's table compile to direct calls.
 | `line_end` | What ends a typed bring-up line (`hal_bt_t.at`) |
 | `reply_end` | What follows a host stream chunk (NULL: nothing) |
 | `init` | The state at start, from the board's detect line |
-| `byte`, `error`, `stall` | The parser: each received byte, a UART error, a payload or line that stopped (`error` and `stall` may be NULL for the shared ones) |
+| `byte`, `error`, `stall` | The parser: each received byte, a UART error, a payload or line that stopped (`error` and `stall` may be NULL for the shared ones; one of its own calls `bt_error`, which lets go of a held PTT) |
 | `ptt` | PTT from the parsed state (NULL: the shared rule) |
 | `tick` | The session, when it may act: the next command and the supply (`bt_do_t`) |
 | `request` | While on: the next request line, one at a time |
@@ -148,6 +148,8 @@ Every linked device starts with nothing: no audio, no PTT, no host link. The cor
 each device may do (`hal_bt_t.allow`, `HAL_BT_USE_*`), and the driver ignores the rest. The device's kind goes along: a
 device the module links again by itself names only a profile, so the paired list tells the driver that it is a headset, a
 car kit or headphones. A speaker microphone's kind is still learned from its payloads; it gets its audio before that.
+
+What ends PTT is in [radio-features.md 3.8](radio-features.md).
 
 | Choice | Lets the device |
 |---|---|

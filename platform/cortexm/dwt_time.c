@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Millisecond clock from the DWT cycle counter, so it runs before the scheduler and inside critical sections.
+// The clock of a Cortex-M platform that builds platform/cortexm (PLATFORM_DIRS): milliseconds and microseconds from the
+// DWT cycle counter, so it runs before the scheduler and inside critical sections. main() calls dwt_time_init.
 // The 32-bit cycle counter wraps every 35 s at 120 MHz; its progress is folded into running microsecond and
-// millisecond counts on every read (time_fold.h: 32-bit divides, no 64-bit libgcc call), and the RTOS tick hook reads
+// millisecond counts on every read (time_fold.h: 32-bit divides only), and the RTOS tick hook reads
 // it every millisecond, so no wrap is missed. hal_delay_us spins on the counter alone: the bit-banged buses wait 1 us
 // per half bit, and a fold on every poll made that 2.2 us.
 #include "config.h"
@@ -14,8 +15,8 @@
 #endif
 #include "FreeRTOS.h"
 #include "task.h"
-#include "../cortexm/msp_stack.h"
-#include "../cortexm/dwt_clock.h"
+#include "msp_stack.h"
+#include "dwt_clock.h"
 #include "time_fold.h"
 
 static time_fold_t clk;
@@ -26,7 +27,7 @@ __attribute__((hot)) static void fold(void)
 	time_fold(&clk, dwt_cycles(clk.last), SystemCoreClock / 1000000u);	// restarted if a debugger stopped it
 }
 
-void gd32_time_init(void)
+void dwt_time_init(void)
 {
 	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
 	DWT->CYCCNT = 0;
@@ -52,6 +53,11 @@ __attribute__((hot)) uint32_t hal_micros(void)
 	uint32_t us = clk.us;
 	__set_PRIMASK(primask);
 	return us;
+}
+
+uint32_t hal_cycles(void)
+{
+	return DWT->CYCCNT;
 }
 
 // In pieces of at most a second, so the cycle count of each fits 32 bits; a long wait folds after each piece, as a
@@ -100,7 +106,7 @@ void hal_delay_ms(uint32_t ms)
 
 __attribute__((hot)) void vApplicationTickHook(void)
 {
-	// The interrupt handlers' stack (../cortexm/msp_stack.h): from the tick, which runs on it with room to spare
+	// The interrupt handlers' stack (msp_stack.h): from the tick, which runs on it with room to spare
 	if (!msp_stack_canary_ok()) {
 		vApplicationStackOverflowHook(NULL, (char *)"irq");
 	}
@@ -108,6 +114,9 @@ __attribute__((hot)) void vApplicationTickHook(void)
 }
 
 // The tick interrupt: the hang check first (crash-log.md 1.1), as on the STM32F4 (platform/stm32f4/time.c has why)
+// The CM33 port names its own handler SysTick_Handler: FreeRTOSConfig.h renames that one xPortSysTickHandler, and the
+// name is the vector table's again here
+#undef SysTick_Handler
 void xPortSysTickHandler(void);
 void SysTick_Handler(void);
 __attribute__((hot)) void SysTick_Handler(void)
