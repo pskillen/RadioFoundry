@@ -24,6 +24,7 @@
 #include "settings/settings.h"
 #include "radio/tx_limit.h"
 #include "codeplug/codeplug_kv.h"	// the settings area fakes
+#include "codeplug/contact_scope.h"
 #include "radio/radio_keys.h"
 
 static int failures;
@@ -439,6 +440,9 @@ bool codeplug_contact_find(uint32_t id, bool group, contact_t *out)
 	}
 	return false;
 }
+bool codeplug_contact_find_name(uint32_t id, bool group, uint8_t mode, uint8_t system, contact_t *out)
+	{ (void)mode; (void)system; return codeplug_contact_find(id, group, out); }
+uint16_t codeplug_contact_find_target(uint32_t id, bool group, contact_t *out) { return codeplug_contact_find(id, group, out); }
 bool codeplug_dmr_settings(codeplug_dmr_settings_t *out)
 {
 	*out = (codeplug_dmr_settings_t){ "Q0TEST", 0, 0 };

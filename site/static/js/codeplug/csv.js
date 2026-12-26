@@ -8,7 +8,7 @@
 
 import { parseFreq, parseTone, mhz } from "./fields.js";
 import { LIMITS, POWER_NAMES, CALL_TYPES, validDtmf } from "./records.js";
-import { newChannel, newContact, remove, assignNumbers } from "./model.js";
+import { newChannel, newContact, remove, assignNumbers, keepScopes } from "./model.js";
 
 // --- RFC 4180 ---
 
@@ -483,6 +483,7 @@ export function importTable(m, text, table = detect(text)) {
 	const keep = (x) => table === "contacts" && x.type === "m17";
 	const kept = m[table].filter(keep);
 	const old = m[table].filter((x) => !keep(x));
+	const had = table === "contacts" ? old.map((x) => ({ ...x })) : null;	// the rows change the records in place
 	const taken = new Set();
 	const out = [];
 	let added = 0, updated = 0;
@@ -533,6 +534,7 @@ export function importTable(m, text, table = detect(text)) {
 	const gone = old.filter((x) => !taken.has(x));
 	remove(m, table, gone);
 	m[table] = [...out, ...kept];
+	if (had) keepScopes(m, out, had);
 	// rows the file numbered twice keep the first; the rest get free numbers, never a kept record's
 	if (table !== "zones") assignNumbers(out, LIMITS[table], table === "contacts" ? [...(m.keptContacts ?? []), ...kept.map((x) => x.number)] : null);
 	if (out.length + kept.length > LIMITS[table]) problems.push({ row: 0, column: "", code: "too_many", params: { max: LIMITS[table], count: out.length + kept.length } });

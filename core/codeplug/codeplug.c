@@ -8,6 +8,8 @@
 #include "codeplug.h"
 #include "codeplug_kv.h"	// CODEPLUG_KV_ADDR: Start new clears the settings area
 #include "codeplug_tag.h"
+#include "contact_scope.h"
+#include "codeplug_records.h"	// CODEPLUG_SYS_HDR
 #include "board.h"
 #include "storage/storage.h"
 
@@ -1687,6 +1689,92 @@ bool codeplug_set_dmr_id(uint32_t id)
 	return ok;
 }
 
+// --- Contact scope (docs/spec/codeplug-native.md 2.1) ---
+// What scopes need of the systems, half a byte each: their modes, 0 for a system that doesn't exist. systems_read()
+// fills it in one walk of the settings area when codeplug_kv_serial() has moved, so a scan never reads the area per
+// contact. Every function here that decodes contacts calls it first, not contact_decode: the walk needs some 200 bytes of
+// stack, too many below a scan on the UI's (the two readers are noinline to stay out of its way). Under storage_lock
+static uint8_t sys_modes[CONTACT_SCOPE_SYSTEMS / 2u];
+static uint8_t sys_serial;
+static bool sys_read;
+
+static uint8_t systype_modes(uint8_t type)
+{
+	switch (type) {
+	case 0x00:
+	case 0xFF:
+		return 0;		// no system
+	case CODEPLUG_SYSTYPE_DMR_TRUNK:
+	case CODEPLUG_SYSTYPE_DMR_AES:
+		return CONTACT_SCOPE_DMR;
+	case CODEPLUG_SYSTYPE_P25_TRUNK:
+		return CONTACT_SCOPE_P25;
+	case CODEPLUG_SYSTYPE_NXDN:
+		return CONTACT_SCOPE_NXDN;
+	default:
+		return CONTACT_SCOPE_ALL;	// a type of a later version: its mode isn't known, so nothing is ruled out
+	}
+}
+
+static void systems_read(void)
+{
+	storage_lock();
+	uint8_t serial_now = codeplug_kv_serial();
+	if (!sys_read || serial_now != sys_serial) {
+		static codeplug_kv_cursor_t c;	// static, as the lock allows: less stack
+		uint16_t key;
+		uint8_t type;
+		int len;
+		memset(sys_modes, 0, sizeof(sys_modes));
+		codeplug_kv_begin(&c, CODEPLUG_KEY_SYSTEM, CODEPLUG_KEY_SYSTEM + CONTACT_SCOPE_SYSTEMS - 1u);
+		while ((len = codeplug_kv_next(&c, &key, &type, 1)) >= 0) {
+			if (len >= (int)CODEPLUG_SYS_HDR) {
+				unsigned i = key - CODEPLUG_KEY_SYSTEM;
+				sys_modes[i / 2u] |= (uint8_t)(systype_modes(type) << (4u * (i & 1u)));
+			}
+		}
+		sys_serial = serial_now;
+		sys_read = true;
+	}
+	storage_unlock();
+}
+
+// After systems_read(): the modes of a scope value, 0 when it is no scope: 0x00, 0xFF, a reserved value or a system that
+// doesn't exist
+static uint8_t scope_modes(uint8_t scope)
+{
+	if (scope <= CONTACT_SCOPE_ALL) {
+		return scope;
+	}
+	if (scope < CONTACT_SCOPE_SYSTEM || scope >= CONTACT_SCOPE_SYSTEM + CONTACT_SCOPE_SYSTEMS) {
+		return 0;
+	}
+	unsigned n = scope - CONTACT_SCOPE_SYSTEM;
+	return (sys_modes[n / 2u] >> (4u * (n & 1u))) & 0x0Fu;
+}
+
+uint8_t codeplug_scope_modes(uint8_t scope)
+{
+	storage_lock();		// from the check of the table to its use
+	systems_read();
+	uint8_t m = scope_modes(scope);
+	storage_unlock();
+	return m != 0 ? m : CONTACT_SCOPE_ALL;
+}
+
+// The check ties the scope to its contact: a tool that rebuilds the contacts can leave the two bytes in the old slot
+static uint8_t scope_check(const uint8_t *r)
+{
+	return (uint8_t)storage_crc32(0, &r[0x10], 6);	// the ID, the call type and the scope as stored
+}
+
+// A record's scope, 0 when it has none that counts
+static uint8_t scope_read(const uint8_t *r)
+{
+	uint8_t s = r[0x15];
+	return s != 0 && s != 0xFF && r[0x16] == scope_check(r) && scope_modes(s) != 0 ? s : 0;
+}
+
 // One contact record decoded; false for an empty or unusable slot. kinds: a kind contact (type bit 7, the address
 // octets split around the type byte, docs/spec/m17-codeplug.md 5.1) decodes too, the way a scan lists it; else it reads
 // as an empty slot, the way every numeric reader sees it
@@ -1711,8 +1799,9 @@ static bool contact_decode(const uint8_t *r, contact_t *out, bool kinds)
 		return false;
 	}
 	if (r[0x17] != 0xFF && (r[0x17] & 0x01u) == 0) {
-		out->timeslot = (r[0x17] & 0x02u) ? 2 : 1;
+		out->timeslot = (r[0x17] & 0x02u) ? 2 : 1;	// whatever the scope says: a wrong one must not change a call
 	}
+	out->scope = scope_read(r);
 	return true;
 }
 
@@ -1724,24 +1813,25 @@ static bool contacts_shown(void)
 	return source == CODEPLUG_OPENFW || (source == CODEPLUG_BUILTIN && !codeplug_foreign());
 }
 
-static bool contact_read(uint16_t index, contact_t *out, bool kinds)
+static __attribute__((noinline)) bool contact_read(uint16_t index, contact_t *out, bool kinds)
 {
 	uint8_t r[CONTACT_SIZE];
 	storage_lock();
 	bool ok = contacts_shown() && index >= 1 && index <= CODEPLUG_CONTACTS_MAX &&
-		  flash_read(CONTACT_BASE + (index - 1u) * CONTACT_SIZE, r, sizeof(r));
+		  flash_read(CONTACT_BASE + (index - 1u) * CONTACT_SIZE, r, sizeof(r)) && contact_decode(r, out, kinds);
 	storage_unlock();
-	return ok && contact_decode(r, out, kinds);
+	return ok;
 }
 
 bool codeplug_contact(uint16_t index, contact_t *out)
 {
+	systems_read();
 	return contact_read(index, out, false);
 }
 
 bool codeplug_kind_contact(uint16_t index, uint8_t kind, contact_t *out)
 {
-	return contact_read(index, out, true) && out->type == (CONTACT_OF_KIND | kind);
+	return contact_read(index, out, true) && out->type == (CONTACT_OF_KIND | kind);	// a kind contact has no scope
 }
 
 #if CONFIG_M17_CONTACTS
@@ -1754,6 +1844,7 @@ bool codeplug_kind_contact(uint16_t index, uint8_t kind, contact_t *out)
 #define CONTACT_FIND_OWN
 #endif
 
+// After systems_read()
 static CONTACTS_EACH_COPY bool contacts_each(codeplug_contact_fn fn, void *ctx)
 {
 	if (source == CODEPLUG_BUILTIN && codeplug_foreign()) {
@@ -1786,9 +1877,15 @@ static CONTACTS_EACH_COPY bool contacts_each(codeplug_contact_fn fn, void *ctx)
 	return ok;
 }
 
-bool codeplug_contacts_each(codeplug_contact_fn fn, void *ctx)
+static __attribute__((noinline)) bool contacts_scan(codeplug_contact_fn fn, void *ctx)
 {
 	return contacts_each(fn, ctx);
+}
+
+bool codeplug_contacts_each(codeplug_contact_fn fn, void *ctx)
+{
+	systems_read();
+	return contacts_scan(fn, ctx);
 }
 
 bool codeplug_set_contact(uint16_t index, const contact_t *c)
@@ -1818,13 +1915,26 @@ bool codeplug_set_contact(uint16_t index, const contact_t *c)
 		r[0x17] = 0x01u;	// no timeslot override, as a numeric contact's (bits 1-7 are 0)
 	} else {
 		put_bcd_id(&r[0x10], c->type == CONTACT_ALL_CALL ? 0xFFFFFFu : c->id);
-		r[0x15] = 0;
-		r[0x16] = 0;
-		r[0x17] = c->timeslot == 0 ? 0x01u : (uint8_t)((c->timeslot - 1u) << 1);
+		// Only DMR has timeslots: a contact for other modes stores no override. The scope's bytes follow below
+		uint8_t ts = codeplug_scope_modes(c->scope) & CONTACT_SCOPE_DMR ? c->timeslot : 0;
+		r[0x17] = ts == 0 ? 0x01u : (uint8_t)((ts - 1u) << 1);
 	}
 	r[0x14] = c->type;
+	uint32_t at = CONTACT_BASE + (index - 1u) * CONTACT_SIZE;
+	uint8_t old[CONTACT_SIZE];
 	storage_lock();
-	bool ok = materialize() && flash_write(CONTACT_BASE + (index - 1u) * CONTACT_SIZE, r, sizeof(r));
+	bool ok = materialize() && flash_read(at, old, sizeof(old));
+	if (kind) {
+		// 0x15 and 0x16 are address octets: a kind contact has no scope
+	} else if (ok && old[0] != 0xFF && memcmp(&old[0x10], &r[0x10], 5) == 0 && scope_read(old) == c->scope) {
+		// The same contact and scope: both bytes stay as they are, one that doesn't count too (a system may return)
+		r[0x15] = old[0x15];
+		r[0x16] = old[0x16];
+	} else {
+		r[0x15] = scope_modes(c->scope) != 0 && c->scope != CONTACT_SCOPE_ALL ? c->scope : 0;
+		r[0x16] = r[0x15] != 0 ? scope_check(r) : 0;
+	}
+	ok = ok && flash_write(at, r, sizeof(r));
 	if (ok) {
 		serial++;
 	}
@@ -1937,14 +2047,20 @@ static bool find_one(uint16_t index, const contact_t *c, void *ctx)
 	return false;
 }
 
-CONTACT_FIND_OWN uint16_t codeplug_contact_find_index(uint32_t id, bool group, contact_t *out)
+static CONTACT_FIND_OWN void find_scan(find_t *f)
+{
+	contacts_each(find_one, f);
+}
+
+uint16_t codeplug_contact_find_index(uint32_t id, bool group, contact_t *out)
 {
 	if (id == 0 || id > 0xFFFFFFu) {
 		return 0;
 	}
 	// Locked like every other reader: the radio task and the UI task both search, and an edit may be writing
 	find_t f = { .id = id, .group = group, .out = out };
-	contacts_each(find_one, &f);
+	systems_read();
+	find_scan(&f);
 	return f.index;
 }
 
@@ -1952,6 +2068,71 @@ bool codeplug_contact_find(uint32_t id, bool group, contact_t *out)
 {
 	return codeplug_contact_find_index(id, group, out) != 0;
 }
+
+// The searches that weigh several contacts with one ID: the best rank, the lowest slot of equal ones
+typedef struct {
+	uint32_t id;
+	contact_t *out;
+	uint16_t index;
+	bool group;
+	uint8_t best;		// the rank of the one found, 0 none yet
+	uint8_t mode;		// 0: a call's target, by its timeslot override (always without CONFIG_CONTACT_SCOPE)
+	uint8_t system;
+} rank_t;
+
+static bool rank_one(uint16_t index, const contact_t *c, void *ctx)
+{
+	rank_t *f = ctx;
+	if (c == NULL || (c->type & CONTACT_OF_KIND) || c->id != f->id || (c->type == CONTACT_PRIVATE) == f->group) {
+		return true;
+	}
+	uint8_t rank, top;
+	if (!CONFIG_CONTACT_SCOPE || f->mode == 0) {
+		rank = c->timeslot != 0 ? 2 : 1;
+		top = 2;
+	} else {
+		rank = c->name[0] != '\0' ? codeplug_scope_rank(c->scope, f->mode, f->system) : 0;
+		top = 3;
+	}
+	if (rank > f->best) {
+		f->best = rank;
+		f->index = index;
+		if (f->out != NULL) {
+			*f->out = *c;
+		}
+	}
+	return f->best < top;
+}
+
+static CONTACT_FIND_OWN bool rank_scan(rank_t *f)
+{
+	return contacts_each(rank_one, f);
+}
+
+// False when the contacts couldn't be read to the end of the search
+static bool rank_find(rank_t *f)
+{
+	if (f->id == 0 || f->id > 0xFFFFFFu) {
+		return true;
+	}
+	systems_read();
+	return rank_scan(f);
+}
+
+uint16_t codeplug_contact_find_target(uint32_t id, bool group, contact_t *out)
+{
+	rank_t f = { .id = id, .group = group, .out = out };
+	return rank_find(&f) ? f.index : 0;	// half a search may have missed the one with an override
+}
+
+#if CONFIG_CONTACT_SCOPE
+bool codeplug_contact_find_name(uint32_t id, bool group, uint8_t mode, uint8_t system, contact_t *out)
+{
+	rank_t f = { .id = id, .group = group, .out = out, .mode = mode, .system = system };
+	rank_find(&f);
+	return f.index != 0;
+}
+#endif
 
 // A stored hang time in ms. A byte above 131 is more than the field holds: the longest time, not what is left of it
 static uint16_t hang_ms(uint8_t v)
