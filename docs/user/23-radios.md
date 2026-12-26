@@ -276,6 +276,11 @@ Everything else in the default image stays, including YSF, P25, NXDN and the IP 
 - No APRS iGate (passing heard packets to APRS-IS) in the default image: `CONFIG_APRS_IGATE` is off by default.
 - No vibration motor: **Settings > Sound > Vibrate** isn't in the image.
 - No SNMP, split duplex repeater or rig control over the network in the default image ([DM-1701 SNMP, split duplex and rig control](#dm-1701-snmp-split-duplex-and-rig-control)).
+- No overheating warning or switch-off ([Overheating](16-battery-and-power.md#overheating)) in the default image, to save
+  space. A custom build with M17 voice always has both, because M17 voice runs the processor at twice the speed and
+  makes the processor warmer. In any other custom build, turn on `CONFIG_THERMAL` to have them.
+- No M17 in the default image. In a custom build with M17 voice, leave P25 or YSF on unless you also turn on
+  `CONFIG_M17_STATIC_CODEC`; otherwise M17 voice never plays ([Memory for voice](24-m17.md#memory-for-voice)).
 
 ### Verified on the DM-1701
 
@@ -469,6 +474,34 @@ make BOARD=mduv380 CONFIG_SNMP=y CONFIG_NET_RIGCTL=y CONFIG_HOTSPOT_SPLIT=y CONF
 The second command builds all three, so it also leaves out P25 Phase 2. Everything else in the default image stays in
 both, including P25 conventional and Phase 1 trunking, NXDN and the IP gateway's other services.
 
+### MD-UV380 M17 voice
+
+**M17 voice is untested on this radio.** M17 voice runs the processor at 144 MHz, twice the usual speed, and no
+RadioFoundry image has run at that speed on an MD-UV380 yet.
+
+The default image has no M17, and M17 voice doesn't fit beside the default features. To have M17 voice, make a custom
+build in the web flasher ([Installing](02-installing.md)) and change these features:
+
+| Feature in the web flasher | Switch | To receive | To receive and transmit |
+|---|---|---|---|
+| M17 voice (Codec 2 3200) | `M17_VOICE` | on | on |
+| Static Codec 2 workspace | `M17_STATIC_CODEC` | off | on |
+| YSF (C4FM) voice | `YSF` | off | off |
+| P25 trunked systems in the codeplug | `P25_TRUNK` | off | off |
+| P25 Phase 2 (TDMA) voice channels | `P25_PHASE2` | off | off |
+| Spanish on the radio | `LANG_ES` | on | off |
+
+Turning on M17 voice also turns on M17 and the over-temperature monitor, which M17 voice needs. The same two builds from
+the command line, receive only first:
+
+```
+make BOARD=mduv380 CONFIG_M17=y CONFIG_M17_VOICE=y CONFIG_YSF=n CONFIG_P25_TRUNK=n CONFIG_P25_PHASE2=n
+make BOARD=mduv380 CONFIG_M17=y CONFIG_M17_VOICE=y CONFIG_M17_STATIC_CODEC=y CONFIG_YSF=n CONFIG_P25_TRUNK=n CONFIG_P25_PHASE2=n CONFIG_LANG_ES=n
+```
+
+In the receive-only build, leave P25 (`P25`) on: with both P25 and YSF off, the build fits but never plays M17 voice
+([Memory for voice](24-m17.md#memory-for-voice)).
+
 ### What the MD-UV380 lacks
 
 - No vibration motor: **Settings > Sound > Vibrate** isn't in the image.
@@ -476,8 +509,9 @@ both, including P25 conventional and Phase 1 trunking, NXDN and the IP gateway's
   nothing; then the module is switched off again. Once heard, the module is powered only while **Settings > Location >
   GPS** is on, which takes effect at once.
 - No SNMP, split duplex repeater or rig control over the network in the default image ([MD-UV380 SNMP, split duplex and rig control](#md-uv380-snmp-split-duplex-and-rig-control)).
-- No overheating warning or switch-off ([Overheating](16-battery-and-power.md#overheating)): the default image has no room
-  for them.
+- No overheating warning or switch-off ([Overheating](16-battery-and-power.md#overheating)) in the default image, which
+  has no room for them. A custom build with M17 voice always has both, because M17 voice runs the processor at twice the
+  speed and makes the processor warmer. M17 voice is untested on this radio.
 - Keys, display, channel knob, volume knob, GPS sentences and the settings store are checked on a Retevis RT3S GPS;
   FM and DMR voice on air are not yet: treat those as untested.
 

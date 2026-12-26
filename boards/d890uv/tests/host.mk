@@ -11,3 +11,11 @@ d890uvAmPlanTest: $(HERE)d890uvAmPlanTest.c $(HERE)../am_plan.h $(ROOT)/drivers/
 
 run-boards:: d890uvAmPlanTest
 	./d890uvAmPlanTest
+
+# The microphone's gain codes (mic_gain.h)
+TESTS   += d890uvMicGainTest
+d890uvMicGainTest: $(HERE)d890uvMicGainTest.c $(HERE)../mic_gain.h
+	$(CC) $(CFLAGS) -I$(dir $<).. -Wshadow -o $@ $<
+
+run-boards:: d890uvMicGainTest
+	./d890uvMicGainTest

@@ -14,6 +14,7 @@
 #include "config.h"
 #include <string.h>
 #include "pins.h"
+#include "mic_gain.h"
 #include "mcu_io.h"
 #include "hal_time.h"
 #include "hal_audio.h"
@@ -78,14 +79,12 @@ static const uint8_t mic_gain[2] = { 0x6E, 0x8C };
 static const uint8_t voc_analog = 0x10, voc_dmr = 0x0C;
 // The internal codec's registers (reg, value): its input path before the vocoder starts, its levels after the gains
 static const uint8_t codec_before[][2] = { { 0x0B, 0x02 }, { 0x0B, 0x82 }, { 0x11, 0x00 } };
-// The microphone's gain register: its PGA in 0.5 dB codes, 0x00-0x2D (0x2E mutes; bit 6, a 20 dB boost, never set).
-// The digital modes' level and FM's (d890uv_modem_fm_tx), each moved by the Mic gain setting (d890uv_modem_mic_gain)
+// The microphone's gain register (mic_gain.h). The digital modes' level and FM's (d890uv_modem_fm_tx) are each moved by
+// the Mic gain setting (d890uv_modem_mic_gain)
 #define CODEC_MIC_GAIN	0x10u
-// At Mic gain 5, nominal speech (ITU-T P.64, 89 dB SPL at 25 mm): digital modes -19 dBov active, peaks -6 dBFS;
-// FM peaks (99 %) at 66 % of 2.5 kHz, so louder talkers reach the limiter, not clipping
-#define MIC_GAIN_DMR	0x0Du
-#define MIC_GAIN_FM	0x17u
-#define MIC_CODE_MAX	0x2Du	// +22.5 dB, the PGA's top
+// At Mic gain 5, nominal speech (ITU-T P.64, 89 dB SPL at 25 mm): digital modes -19 dBov active, peaks -6 dBFS. FM's
+// level has the 20 dB boost: without it speech was far too quiet with the word that doesn't gate the microphone (R19_MIC,
+// radio_d890uv.c). Chosen by ear on one radio; its deviation on loud speech isn't measured, and nothing known limits it
 static const uint8_t codec_after[][2] = { { 0x08, 0x00 }, { 0x09, 0x00 }, { 0x11, 0x00 }, { 0x08, 0x00 }, { 0x0F, 0x90 },
 					   { CODEC_MIC_GAIN, MIC_GAIN_DMR } };
 static const sct_field_t setup_fields[] = {
@@ -127,10 +126,9 @@ static volatile int8_t mic_codes;	// the Mic gain setting's offset, 2 codes a dB
 // NXDN or YSF (codec_rec, the mic push); the chip keeps it until FM changes it
 static sct_codec_write_t mic_digital = { 0, CODEC_MIC_GAIN, MIC_GAIN_DMR };
 
-static uint8_t mic_code(uint8_t base)
+static uint8_t mic_code(uint8_t level)
 {
-	int c = (int)base + mic_codes;
-	return (uint8_t)(c < 0 ? 0 : c > (int)MIC_CODE_MAX ? (int)MIC_CODE_MAX : c);
+	return mic_gain_code(level, mic_codes);
 }
 
 // hal_radio_t.mic_gain: a store each, taken by the next transmission
