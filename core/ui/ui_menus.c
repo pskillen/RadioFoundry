@@ -43,6 +43,9 @@
 #include "radio/ref_trim.h"
 #include "radio/air_shift.h"
 #include "radio/radio_am.h"
+#if CONFIG_FM_SPK_TEST
+#include "hal_fm_spk_test.h"
+#endif
 #include "radio/radio_bands.h"
 #include "input/keyassign.h"
 #if CONFIG_BT
@@ -7967,7 +7970,7 @@ static const ui_scr_def_t tools_screen = {
 
 typedef enum { ST_TOGGLE, ST_LIST, ST_NUMBER, ST_ACTION } set_type_t;
 enum { SA_DIAG, SA_FIRMWARE, SA_CODEPLUG, SA_RESET, SA_MY_RADIO, SA_CRASH, SA_LANGUAGE, SA_HARDWARE, SA_FIXED_POS,
-	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_P25_TEST, SA_BLUETOOTH, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
+	SA_SAVE_GPS_POS, SA_DATA_SERVICES, SA_BL_TEST, SA_P25_TEST, SA_FM_SPK_TEST, SA_BLUETOOTH, SA_SIG_BEGIN, SA_SIG_END, SA_SIG_IDLE,	// signaling tone steps, by sig_event_t
 	SA_M17_CALL };
 
 typedef struct {
@@ -8246,6 +8249,9 @@ static const set_item_t s_sound[] = {
 #if CONFIG_SPEAKER_SELECT
 	TOGGLE(TRN(SET_LABEL_HANDSET_SPK, "Hand mic speaker"), "speaker mic handset hand microphone external",
 	       UI_SET_HANDSET_SPK),
+#endif
+#if CONFIG_FM_SPK_TEST
+	ACTION(TRX(SET_ROW_FM_SPK_TEST, "FM speaker (test)"), NULL, SA_FM_SPK_TEST),
 #endif
 };
 #if CONFIG_SIG_TONES
@@ -9114,6 +9120,11 @@ static void group_item(uint16_t i, ui_item_t *it)
 		set_value_text(s, v, it->value, sizeof it->value);
 	else if (s->id == SA_LANGUAGE)
 		str_copy(it->value, sizeof it->value, lang_name(lang_current()));
+#if CONFIG_FM_SPK_TEST
+	else if (s->id == SA_FM_SPK_TEST)
+		str_copy(it->value, sizeof it->value, hal_fm_spk_test() == 0 ? "Normal" :
+			 hal_fm_spk_test() == 1 ? "Lower" : "Lowest");
+#endif
 #if CONFIG_SIG_TONES
 	else if (s->id >= SA_SIG_BEGIN && s->id <= SA_SIG_IDLE)
 		sc_summary(it->value, sizeof it->value, (uint8_t)(s->id - SA_SIG_BEGIN));
@@ -9208,6 +9219,11 @@ static void group_select(uint16_t i, bool hold)
 		break;
 	case ST_ACTION:
 		switch (s->id) {
+#if CONFIG_FM_SPK_TEST
+		case SA_FM_SPK_TEST:
+			hal_fm_spk_test_set((uint8_t)((hal_fm_spk_test() + 1u) % FM_SPK_TEST_STEPS));
+			break;
+#endif
 		case SA_DIAG:
 			if (CONFIG_DIAG)
 				ui_push(SCR_DIAG, 0);
