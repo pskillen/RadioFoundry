@@ -158,7 +158,9 @@ void d890uv_modem_init(void);
 bool d890uv_modem_booting(void);		// board_t.boot_busy
 // The receiver's carrier, for the chip's CARRIER_READY (sct_dmr_carrier)
 void d890uv_modem_carrier(bool carrier);
-// FM voice transmit: the microphone through the baseband's codec into chip 0's modulator (on), or back to DMR
+// FM voice transmit: the microphone through the baseband's codec into chip 0's modulator. ready sets the baseband up
+// before the transmitter is on; tx starts the voice (on, only after a ready that worked) or goes back to DMR
+bool d890uv_modem_fm_ready(void);
 bool d890uv_modem_fm_tx(bool on);
 #if CONFIG_BT_MIC_TEST
 // TEST ONLY: the next d890uv_modem_fm_tx(true) starts with the microphone's gain muted; unmute gives it FM's gain

@@ -1425,6 +1425,9 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 	tx_lvl = lvl;
 	tx_drive = drive;
 	wx4818n_tx_tone(c, tone, t != NULL && !air ? t->value : 0, lvl);
+#if CONFIG_DMR
+	bool voice = !air && d890uv_modem_fm_ready();	// before the transmitter: its gain and mode steps stay off the air
+#endif
 	wx4818n_tx_on(c, hz, false);
 	rfbus_write(c->bus, 0x52, R52(3u, uhf));
 	mcu_pin_write(PIN_TX_GATE, true);
@@ -1442,7 +1445,9 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 		fm_dac = dac;
 		fm_top = pa_dac(hz, PA_LEVELS - 1u);	// after the ramp: a PA drive sweep's first write isn't overwritten
 #if CONFIG_DMR	// the microphone reaches the modulator only through the baseband: without it FM sends no voice
-		(void)d890uv_modem_fm_tx(true);	// last as at every key-up: nothing on air before the PA
+		if (voice) {
+			(void)d890uv_modem_fm_tx(true);	// last as at every key-up: nothing on air before the PA
+		}
 #endif
 	}
 	keyed = true;
