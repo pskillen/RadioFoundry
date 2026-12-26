@@ -59,9 +59,6 @@
 #if CONFIG_AM_RX
 #include "am_plan.h"
 #endif
-#if CONFIG_FM_SPK_TEST
-#include "hal_fm_spk_test.h"
-#endif
 #if CONFIG_DEBUGLINK
 #include "debuglink/dl_fmt.h"
 #endif
@@ -826,16 +823,6 @@ static bool host_level_set;		// what the chip has: the radio task writes the wor
 #endif
 #define R30_FM_HOST_OFF	0x0010u
 
-#if CONFIG_FM_SPK_TEST
-// TEST ONLY: narrow FM's speaker level (hal_fm_spk_test.h). 1 clears 0x30 bit 4, 2 takes the 0x48 wide word too: with
-// 0x44 at its lowest those are the host session's words, 21.6 dB below 0x149F's, so about 14 dB below the default now.
-// Bit 4's own share isn't measured
-static volatile uint8_t fm_spk;		// set by the UI task
-static uint8_t fm_spk_set;		// what the chip has: the radio task writes the words (status)
-uint8_t hal_fm_spk_test(void) { return fm_spk; }
-void hal_fm_spk_test_set(uint8_t step) { fm_spk = step < FM_SPK_TEST_STEPS ? step : 0u; }
-#endif
-
 static void fm_rx_words(wx4818n_t *c, bool wide)
 {
 	bool h = host_level;	// one value for all three words
@@ -845,14 +832,6 @@ static void fm_rx_words(wx4818n_t *c, bool wide)
 	rfbus_write(c->bus, 0x48, h ? WX4818N_R48_WIDE : WX4818N_R48_NARROW);
 	wx4818n_enables(c, (wide ? R30_FM_WIDE : R30_FM_NARROW) & (h ? ~R30_FM_HOST_OFF : 0xFFFFu));
 	rfbus_write(c->bus, 0x44, h ? R44_RX : wide ? R44_FM_WIDE : R44_FM_NARROW);
-#if CONFIG_FM_SPK_TEST
-	uint8_t s = fm_spk;
-	fm_spk_set = s;
-	if (s != 0u && !h && !wide) {
-		wx4818n_enables(c, R30_FM_NARROW & ~R30_FM_HOST_OFF);
-		rfbus_write(c->bus, 0x48, s > 1u ? WX4818N_R48_WIDE : WX4818N_R48_NARROW);
-	}
-#endif
 }
 
 static bool rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
@@ -1352,11 +1331,6 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *t)
 	wx4818n_tx_words(words, hz, tone != WX4818N_TONE_CTCSS, &drive, &lvl);
 	d890uv_rf_safe();
 	wx4818n_run(c, WX4818N_RUN_OFF);
-#if CONFIG_FM_SPK_TEST
-	if (mode == RADIO_MODE_FM && bw != RADIO_BW_25K) {
-		wx4818n_enables(c, R30_FM_NARROW);	// a transmission never keeps the test's receive word
-	}
-#endif
 	tx_lines(c, uhf);
 	// An air session's encoder needs the microphone, which only state 6 connects (d890uv_modem_air_tx)
 	mux_set(air ? MUX_DMR_TX : MUX_TX_MIC);
@@ -1698,11 +1672,6 @@ static void status(radio_status_t *st)
 #if CONFIG_NET_USRP
 	// A host audio session's start or end, on this task: the stream task never writes the chip
 	if (host_level_set != host_level && chip_ok[0] && tuned && !keyed && mode == RADIO_MODE_FM) {
-		fm_rx_words(&wx[0], rx_bw == RADIO_BW_25K);
-	}
-#endif
-#if CONFIG_FM_SPK_TEST
-	if (fm_spk_set != fm_spk && chip_ok[0] && tuned && !keyed && mode == RADIO_MODE_FM) {
 		fm_rx_words(&wx[0], rx_bw == RADIO_BW_25K);
 	}
 #endif
