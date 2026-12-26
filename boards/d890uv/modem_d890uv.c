@@ -141,11 +141,9 @@ void d890uv_modem_mic_gain(int8_t db)
 }
 
 // The microphone reaches chip 0's modulator only through the chip: its codec's microphone input to its line output,
-// in the analog vocoder's transmit work mode (switch state 6). Before the transmitter is on (d890uv_modem_fm_ready):
-// carrier and work mode idle, the analog vocoder and process mode, no subaudio (chip 0 makes the tone), the
-// microphone's codec gain, so that none of their steps goes out on air. After it (d890uv_modem_fm_tx): the transmit
-// work mode, the same gain again, then CALL_START. Without the analog vocoder the chip refuses the subaudio field and
-// nothing reaches the modulator
+// in the analog vocoder's transmit work mode (switch state 6). Carrier and work mode idle, the analog vocoder and
+// process mode, no subaudio (chip 0 makes the tone), the transmit work mode, the microphone's codec gain, then
+// CALL_START. Without the analog vocoder the chip refuses the subaudio field and nothing reaches the modulator
 static const uint8_t fm_pmode = 0x80;
 static const uint8_t fm_zero[3] = { 0, 0, 0 }, fm_work_tx[3] = { 0x02, 0x00, 0x00 };
 
@@ -165,48 +163,7 @@ bool d890uv_modem_fm_unmute(void)
 }
 #endif
 
-// This key-up's gain: FM's, or muted for the Key-up mute (test) item
-static uint8_t fm_gain(void)
-{
-#if CONFIG_BT_MIC_TEST
-	if (fm_muted) {
-		return MIC_GAIN_MUTE;
-	}
-#endif
-	return mic_code(MIC_GAIN_FM);
-}
-
-typedef struct {
-	uint8_t type, id, n;
-	const uint8_t *d;
-} fm_field_t;
-
-static bool fm_send(const fm_field_t *f, size_t count)
-{
-	for (size_t i = 0; i < count; i++) {
-		if (sct_board_field_io(f[i].type, f[i].id, f[i].d, f[i].n, false, NULL, 0) != 0)
-			return false;
-	}
-	return true;
-}
-
-// Call both from a task (the fields wait for the chip's answers)
-bool d890uv_modem_fm_ready(void)
-{
-	if (!sct_board_booted())
-		return false;
-	uint8_t g = fm_gain();
-	const fm_field_t f[] = {
-		{ SCT_TYPE_CONTROL, SCT_F_CARRIER_READY, 1, fm_zero },
-		{ SCT_TYPE_DMR, SCT_F_WORK_MODE, 3, fm_zero },
-		{ SCT_TYPE_CONTROL, SCT_F_VOCODER_SEL, 1, &voc_analog },
-		{ SCT_TYPE_CONTROL, SCT_F_PROCESS_MODE, 1, &fm_pmode },
-		{ SCT_TYPE_CONTROL, SCT_F_SUBAUDIO, 2, fm_zero },
-		{ SCT_TYPE_CODEC, CODEC_MIC_GAIN, 1, &g },
-	};
-	return fm_send(f, sizeof(f) / sizeof(f[0]));
-}
-
+// Call from a task (the fields wait for the chip's answers)
 bool d890uv_modem_fm_tx(bool on)
 {
 	if (!sct_board_booted())
@@ -218,13 +175,30 @@ bool d890uv_modem_fm_tx(bool on)
 		ok = sct_board_field_io(SCT_TYPE_CONTROL, SCT_F_VOCODER_SEL, &voc_dmr, 1, false, NULL, 0) == 0 && ok;
 		return sct_board_field_io(SCT_TYPE_CODEC, CODEC_MIC_GAIN, &g, 1, false, NULL, 0) == 0 && ok;
 	}
-	uint8_t g = fm_gain();
-	const fm_field_t f[] = {
+	uint8_t g = mic_code(MIC_GAIN_FM);
+#if CONFIG_BT_MIC_TEST
+	if (fm_muted) {
+		g = MIC_GAIN_MUTE;
+	}
+#endif
+	const struct {
+		uint8_t type, id, n;
+		const uint8_t *d;
+	} f[] = {
+		{ SCT_TYPE_CONTROL, SCT_F_CARRIER_READY, 1, fm_zero },
+		{ SCT_TYPE_DMR, SCT_F_WORK_MODE, 3, fm_zero },
+		{ SCT_TYPE_CONTROL, SCT_F_VOCODER_SEL, 1, &voc_analog },
+		{ SCT_TYPE_CONTROL, SCT_F_PROCESS_MODE, 1, &fm_pmode },
+		{ SCT_TYPE_CONTROL, SCT_F_SUBAUDIO, 2, fm_zero },
 		{ SCT_TYPE_DMR, SCT_F_WORK_MODE, 3, fm_work_tx },
 		{ SCT_TYPE_CODEC, CODEC_MIC_GAIN, 1, &g },
 		{ SCT_TYPE_DMR, SCT_F_DMR_CALL_START, 0, NULL },
 	};
-	return fm_send(f, sizeof(f) / sizeof(f[0]));
+	for (size_t i = 0; i < sizeof(f) / sizeof(f[0]); i++) {
+		if (sct_board_field_io(f[i].type, f[i].id, f[i].d, f[i].n, false, NULL, 0) != 0)
+			return false;
+	}
+	return true;
 }
 
 #if CONFIG_AIR
