@@ -1016,7 +1016,7 @@ static const flow_t flows[] = {
 #if CONFIG_FM_SPK_LEVEL
 	// Settings > Sound > FM speaker, the last row there: normal until set, hidden without the board's hook
 	{ "S FM speaker reads Normal", "fmspk", "ok 7 ok up", "shows=FM_speaker focusvalue=Normal", 4, false },
-	{ "S FM speaker: Lower", "fmspk ok 7 ok up", "ok down ok", "focusvalue=Lower", 3, false },
+	{ "S FM speaker: OK steps Lower, Lowest, Normal", "fmspk ok 7 ok up", "ok expect:focusvalue=Lower ok expect:focusvalue=Lowest ok", "focusvalue=Normal", 3, false },
 	{ "S no FM speaker without the hook", "", "ok 7 ok up", "hides=FM_speaker", 4, false },
 #endif
 #if CONFIG_AIR_TX_SHIFT

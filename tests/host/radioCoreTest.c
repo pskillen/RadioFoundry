@@ -7621,7 +7621,7 @@ static void test_vfo_dmr_data(void)
 	CHECK(air_count(n0, DMR_BURST_CSBK, DMR_CSBKO_CALL_ALERT_ACK) == 1);
 	// ... and shown with the name the channel's system gives the caller
 	channel_t plain = sm.view.ch;
-	added_contact = (contact_t){ "Sys Ann", 9999876, CONTACT_PRIVATE, 0, CONTACT_SCOPE_SYSTEM + 5 };
+	added_contact = (contact_t){ "Sys Ann", 9999876, CONTACT_PRIVATE, 0, 0, CONTACT_SCOPE_SYSTEM + 5 };
 	sm.view.ch.kind = CODEPLUG_KIND_DMR_TRUNK;
 	sm.view.ch.system = 5;
 	ui_svc_poll();
@@ -11838,7 +11838,7 @@ static void test_nxdn_rx(void)
 
 	// The caller is looked up as NXDN: a P25 contact with the ID isn't it, one for NXDN is
 	CHECK(find_mode == CONTACT_SCOPE_NXDN && find_system == CODEPLUG_SYSTEM_NONE);
-	added_contact = (contact_t){ "Nan NXDN", 2001, CONTACT_PRIVATE, 0, CONTACT_SCOPE_P25 };
+	added_contact = (contact_t){ "Nan NXDN", 2001, CONTACT_PRIVATE, 0, 0, CONTACT_SCOPE_P25 };
 	sm.air_name_id = 0;		// as a reload does
 	run(300);
 	CHECK(v->src == 2001 && RADIO_AIR_SRC_NAME(&sm.view)[0] == '\0');
