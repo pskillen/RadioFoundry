@@ -71,6 +71,14 @@ typedef struct {
 	uint16_t frames;		// frames handed to the mode
 } air_framer_stats_t;
 
+// The searches run again over a frame's symbols after the head hook said no, all modes, since boot (they wrap): how
+// many, the symbols they covered, and those of them moved at once instead of searched one by one
+typedef struct {
+	uint32_t runs, syms, moved;
+} air_framer_replay_t;
+
+extern air_framer_replay_t air_framer_replay;
+
 typedef struct {
 	const air_mode_t *mode;
 	void *ctx;

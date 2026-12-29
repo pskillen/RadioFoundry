@@ -829,6 +829,68 @@ static void testTx(void)
 		}
 }
 
+// A signal that keeps passing for a sync (M17's 8 symbols), each refused only a whole frame later: every refusal
+// searches the frame held again, and nearly all of it only follows the next chance match into the buffer. That part
+// must not cost a search per symbol, and the real frames behind it must come out whole, at every place in a byte
+static void testChanceSyncRun(void)
+{
+	static const uint8_t SS[2] = { 0xFF, 0x5D };
+	static const chan_t noisy = { 100, 5, 6, true, 0 };
+
+	for (uint8_t pass = 0; pass < 24; pass++) {
+		uint8_t every = (uint8_t)(8 + pass % 8), kind = pass / 8;
+		air_framer_replay_t was = air_framer_replay;
+		uint32_t at, syms, moved;
+		uint16_t good = 0;
+
+		memset(&mode, 0, sizeof(mode));
+		mode.name = "r";
+		mode.profile.sym_rate = 4800;
+		mode.profile.levels = 4;
+		mode.profile.nsyncs = 1;
+		mode.profile.sync[0].id = 1;
+		mode.profile.sync[0].nsyms = 8;
+		memcpy(mode.profile.sync[0].syms, SS, 2);
+		mode.frame_syms = mode.head_syms = 192;
+		mode.lost_frames = 3;
+		mode.head = on_head;
+		mode.rx_frame = on_frame;
+		mode.rx_lost = on_lost;
+		head_len_at = 0;
+		head_magic = 0x4;	// symbols 24 and 25 are 1, 0: no other symbol of this stream is 0
+		head_again = false;
+		sym_rate = 4800;
+		st_reset();
+		while (st_n < 1200) {
+			st_packed(SS, 8);
+			for (uint8_t i = 8; i < every; i++)
+				st_sym[st_n++] = 3;
+		}
+		at = st_n;
+		for (uint8_t f = 0; f < 10; f++) {
+			uint32_t s = st_n;
+
+			st_packed(SS, 8);
+			for (uint8_t i = 8; i < 192; i++)
+				st_sym[st_n++] = (uint8_t)(1 + rng() % 3);
+			st_sym[s + 24] = 1;
+			st_sym[s + 25] = 0;
+		}
+		begin(192, kind != 1);
+		feed(0, st_n, 0, kind == 0 ? &CLEAN : kind == 1 ? &HARD : &noisy);
+		for (uint16_t i = 0; i < nseen; i++)
+			if (seen[i].at == at + 192u * i && seen[i].errs == 0)
+				good++;
+		CHECK(good == 10 && nseen == 10, "every %u kind %u: %u of 10 frames, %u seen", every, kind, good, nseen);
+		CHECK(kind != 0 || soft_err_max <= 1, "every %u: soft values off by %d", every, soft_err_max);
+		syms = air_framer_replay.syms - was.syms;
+		moved = air_framer_replay.moved - was.moved;
+		CHECK(syms > 4 * st_n, "every %u kind %u: only %u symbols replayed", every, kind, (unsigned)syms);
+		CHECK(syms - moved < 2 * st_n, "every %u kind %u: %u of %u replayed symbols searched, %u received", every,
+		      kind, (unsigned)(syms - moved), (unsigned)syms, (unsigned)st_n);
+	}
+}
+
 int main(void)
 {
 	testFixedFrames();
@@ -849,6 +911,7 @@ int main(void)
 	testPrior();
 	testNoise();
 	testFuzz();
+	testChanceSyncRun();
 	testTx();
 	printf("airFramerTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

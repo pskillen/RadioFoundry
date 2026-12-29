@@ -16,6 +16,7 @@
 #endif
 #if CONFIG_AIR
 #include "board.h"
+#include "air/air_framer.h"
 #if CONFIG_AIR_RX_ADAPT
 #include "air/air_softmodem.h"
 
@@ -47,6 +48,8 @@ void debuglink_view_air(dl_text_t *t)
 			if (board.air->rx_load(&work, &span))
 				dl_text(t, "airp.rx_\1work_us=%u\nspan_us=%u\n", (unsigned)work, (unsigned)span);
 		}
+		dl_text(t, "airp.replay\1s=%u\n_syms=%u\n_moved=%u\n", (unsigned)air_framer_replay.runs,
+			(unsigned)air_framer_replay.syms, (unsigned)air_framer_replay.moved);
 		if (rc.lost_ms != 0) {
 			dl_text(t, "airp.copy_lost_\1ms=%u\nregs=%x,%x,%x,%x\n", (unsigned)rc.lost_ms,
 				(unsigned)rc.lost_regs[0], (unsigned)rc.lost_regs[1], (unsigned)rc.lost_regs[2],

@@ -17,6 +17,8 @@
 
 #include "air_syms.h"
 
+air_framer_replay_t air_framer_replay;
+
 enum { ST_SEARCH, ST_LOCKED };
 
 #define REG_MASK	0xFFFFFFFFFFFFull	// 24 dibits
@@ -310,6 +312,37 @@ static void deliver(air_framer_t *fr, uint8_t flags)
 
 static void rx_sym(air_framer_t *fr, uint8_t d, int8_t soft, bool search);
 
+// A replay found its next sync: the symbols left of it, cnt from index at, only follow that sync's own into the frame.
+// Move them there at once. One at a time, a signal that keeps passing for a sync (a slow tone does) has most of a
+// frame go through rx_sym again for every symbol or two received, which is more than the CPU has
+static void replay_rest(air_framer_t *fr, uint16_t at, uint16_t cnt)
+{
+	uint16_t to = fr->bpos, tail = cnt < AIR_SYNC_SYMS_MAX ? cnt : AIR_SYNC_SYMS_MAX, i = 0;
+
+	// The dibits forward, as the frame starts at or before the place they come from; four at a time once to is on a
+	// byte
+	for (; i < cnt && (to + i) % 4u; i++)
+		air_sym_put(fr->hard, (uint16_t)(to + i), air_sym_get(fr->hard, (uint16_t)(at + i)));
+	for (unsigned sh = 2u * ((at + i) % 4u); i + 4u <= cnt; i += 4) {
+		const uint8_t *b = &fr->hard[(at + i) / 4u];
+
+		fr->hard[(to + i) / 4u] = sh ? (uint8_t)(b[0] << sh | b[1] >> (8u - sh)) : b[0];
+	}
+	for (; i < cnt; i++)
+		air_sym_put(fr->hard, (uint16_t)(to + i), air_sym_get(fr->hard, (uint16_t)(at + i)));
+	if (fr->soft)
+		memmove(&fr->soft[to], &fr->soft[at], cnt);
+	fr->bpos = (uint16_t)(to + cnt);
+	fr->upos = (uint16_t)(fr->upos + cnt);
+	fr->run = cnt < UINT16_MAX - fr->run ? (uint16_t)(fr->run + cnt) : UINT16_MAX;
+	fr->hist_at = (uint8_t)((fr->hist_at + cnt - tail) % AIR_SYNC_SYMS_MAX);
+	for (i = (uint16_t)(fr->bpos - tail); i < fr->bpos; i++) {
+		fr->reg = ((fr->reg << 2) | air_sym_get(fr->hard, i)) & REG_MASK;
+		fr->hist[fr->hist_at] = fr->soft ? fr->soft[i] : 0;
+		fr->hist_at = (uint8_t)((fr->hist_at + 1) % AIR_SYNC_SYMS_MAX);
+	}
+}
+
 // The head hook said no: the sync was a chance match. What came in behind it is in the buffer; a real sync may be
 // in there, so search it again before going on with the stream
 static void replay(air_framer_t *fr, uint16_t from)
@@ -323,6 +356,8 @@ static void replay(air_framer_t *fr, uint16_t from)
 	if (fr->ring || fr->relock)
 		return;			// the ring lives in the same buffer; and never a replay inside a replay
 	AIR_RX_ADD(replay_syms, n);
+	air_framer_replay.runs++;
+	air_framer_replay.syms += n;
 	fr->relock = true;
 	fr->soft_in = false;		// the buffer holds symbols as sliced and scaled: no second fit
 	fr->run = 0;
@@ -330,6 +365,15 @@ static void replay(air_framer_t *fr, uint16_t from)
 		// A lock in here writes the buffer behind the read index only (its frame starts at most i symbols back)
 		fr->t_sym = t - syms_us(fr, (uint16_t)(n - 1 - i));
 		rx_sym(fr, air_sym_get(fr->hard, i), fr->soft ? fr->soft[i] : 0, i >= from);
+		uint16_t left = (uint16_t)(n - 1 - i);
+
+		// Short of the head hook's next look, a locked unit with its sync only fills the buffer
+		if (left && fr->state == ST_LOCKED && fr->sync_seen && fr->upos == fr->bpos &&
+		    fr->upos + left < fr->head_at) {
+			replay_rest(fr, (uint16_t)(i + 1), left);
+			air_framer_replay.moved += left;
+			break;
+		}
 	}
 	fr->t_sym = t;
 	fr->soft_in = soft_in;
